@@ -1,0 +1,10 @@
+(lang dune 3.25)
+(pkg enabled)
+
+(lock_dir
+ (path dune.lock))
+
+(lock_dir
+ (path "_build/.dev-tools.locks/ocamlformat")
+ (constraints
+  (menhir (= 20250912))))

@@ -1,0 +1,4 @@
+(executable
+ (public_name bliss-lang)
+ (name main)
+ (libraries bliss_lang))
