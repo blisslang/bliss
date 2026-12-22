@@ -46,7 +46,8 @@ and lower_def =
   | [Expr.Symbol(_)] => failwith("Malformed function definition")
 
   // (def name [...] (...))
-  | [Expr.Symbol(name), Expr.Value_list(_) as param_item, ...body_items] => {
+  | [Expr.Symbol(name), Expr.Value_list(_) as param_item, ...body_items]
+      when !List.is_empty(body_items) => {
       let value = lower_lambda([param_item, ...body_items]);
 
       Ast.Let_binding({
