@@ -5,7 +5,7 @@ let rec skip_comment =
   fun
   | [] => failwith("Unterminated comment")
 
-  | [';', ...rest] => rest
+  | ['\n', ...rest] => rest
 
   | [_, ...rest] => skip_comment(rest);
 
