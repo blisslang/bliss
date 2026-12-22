@@ -25,17 +25,17 @@ and parse_expr =
   fun
   | [] => failwith("Unexpected end of input")
 
-  /* Closing */
+  // Closing
   | [Token.R_paren | Token.R_bracket, ..._] => failwith("Unexpected closing")
 
-  /* Opening */
+  // Opening
   | [Token.L_paren, ...rest] =>
     parse_list(Token.R_paren, items => Expr.List(items), rest)
 
   | [Token.L_bracket, ...rest] =>
     parse_list(Token.R_bracket, items => Expr.Value_list(items), rest)
 
-  /* Atoms */
+  // Atoms
   | [Token.String(string), ...rest] => (Expr.String(string), rest)
   | [Token.Number(number), ...rest] => (Expr.Number(number), rest)
   | [Token.Symbol(symbol), ...rest] => (Expr.Symbol(symbol), rest);

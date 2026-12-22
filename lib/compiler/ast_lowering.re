@@ -1,10 +1,10 @@
 open Containers;
 open Types;
 
-/* Special forms */
+// Special forms
 
 let rec lower_do_block = body_items => {
-  /* (do ...) */
+  // (do ...)
   let body = lower_body(body_items);
 
   Ast.Do_block({ body: body });
@@ -15,7 +15,7 @@ and lower_params = params => {
     fun
     | [] => List.rev(acc)
 
-    /* [...] */
+    // [...]
     | [Expr.Symbol(name), ...rest] => aux([name, ...acc], rest)
 
     | _ => failwith("Lambda parameters must be symbols");
@@ -27,7 +27,7 @@ and lower_lambda =
   fun
   | [] => failwith("Malformed lambda function")
 
-  /* (fn [...] (...)) */
+  // (fn [...] (...))
   | [Expr.Value_list(param_items), ...body_items] => {
       let params = lower_params(param_items);
       let body = lower_body(body_items);
@@ -44,7 +44,7 @@ and lower_let_binding =
   fun
   | [] => failwith("Malformed let binding")
 
-  /* (let x 5) */
+  // (let name value)
   | [Expr.Symbol(name), value_item] => {
       let value = lower_expr(value_item);
 
@@ -60,7 +60,7 @@ and lower_if_cond =
   fun
   | [] => failwith("Malformed if conditional")
 
-  /* (if (...) then) */
+  // (if (...) then)
   | [pred_item, then_item] => {
       let pred = lower_expr(pred_item);
       let then_ = lower_expr(then_item);
@@ -72,7 +72,7 @@ and lower_if_cond =
       });
     }
 
-  /* (if (...) then else) */
+  // (if (...) then else)
   | [pred_item, then_item, else_item] => {
       let pred = lower_expr(pred_item);
       let then_ = lower_expr(then_item);
@@ -97,44 +97,51 @@ and lower_func_call = (callee_item, arg_items) => {
   });
 }
 
-/* List expr */
+// List expr
 and lower_list = items =>
   switch (items) {
   | [] => failwith("Empty expression")
 
   | [head, ...args] =>
     switch (head) {
+    // Program structure
     | Expr.Symbol("do") => lower_do_block(args)
+
+    // Functions
     | Expr.Symbol("fn") => lower_lambda(args)
+
+    // Variables
     | Expr.Symbol("let") => lower_let_binding(args)
+
+    // Control flow
     | Expr.Symbol("if") => lower_if_cond(args)
 
     | _ => lower_func_call(head, args)
     }
   }
 
-/* Primitive expr */
+// Primitive expr
 and lower_expr =
   fun
-  /* Expr lists */
+  // Expr lists
   | Expr.List(items) => lower_list(items)
 
-  /* Value lists */
+  // Value lists
   | Expr.Value_list(items) => Ast.List_literal({ value: lower_body(items) })
 
-  /* Primitive values */
+  // Primitive values
   | Expr.String(value) => Ast.String({ value: value })
   | Expr.Number(value) => Ast.Number({ value: value })
 
-  /* Builtin values */
+  // Builtin values
   | Expr.Symbol("true") => Ast.Boolean({ value: true })
   | Expr.Symbol("false") => Ast.Boolean({ value: false })
   | Expr.Symbol("nil") => Ast.Unit
 
-  /* Variables */
+  // Variables
   | Expr.Symbol(name) => Ast.Variable({ name: name })
 
-/* List of exprs */
+// List of exprs
 and lower_body = items => List.map(lower_expr, items);
 
 let lower_program =

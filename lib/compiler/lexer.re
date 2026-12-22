@@ -14,10 +14,10 @@ let read_string = input => {
     fun
     | [] => failwith("Unterminated string")
 
-    /* End of string */
+    // End of string
     | ['"', ...rest] => (List.rev(value) |> String.of_list, rest)
 
-    /* Escape sequences */
+    // Escape sequences
     | ['\\', ...rest] =>
       switch (rest) {
       | [] => failwith("Unterminated escape sequence")
@@ -38,7 +38,7 @@ let read_string = input => {
         aux([escape_char, ...value], remaining);
       }
 
-    /* Regular character */
+    // Regular character
     | [c, ...rest] => aux([c, ...value], rest);
 
   aux([], input);
@@ -63,20 +63,20 @@ let read_token =
   fun
   | [] => failwith("Unexpected end of input")
 
-  /* Delimiters */
+  // Delimiters
   | ['(', ...rest] => (Token.L_paren, rest)
   | [')', ...rest] => (Token.R_paren, rest)
   | ['[', ...rest] => (Token.L_bracket, rest)
   | [']', ...rest] => (Token.R_bracket, rest)
 
-  /* Strings */
+  // Strings
   | ['"', ...rest] => {
       let (value, remaining) = read_string(rest);
 
       (String(value), remaining);
     }
 
-  /* Symbols and numbers */
+  // Symbols and numbers
   | input => {
       let (word, remaining) = read_word(input);
 
@@ -99,13 +99,13 @@ let rec tokenize_into = tokens =>
   fun
   | [] => List.rev(tokens)
 
-  /* Whitespace */
+  // Whitespace
   | [c, ...rest] when Char.Ascii.is_white(c) => tokenize_into(tokens, rest)
 
-  /* Comments */
+  // Comments
   | [';', ...rest] => tokenize_into(tokens, skip_comment(rest))
 
-  /* Anything else */
+  // Anything else
   | input => {
       let (token, rest) = read_token(input);
       tokenize_into([token, ...tokens], rest);
