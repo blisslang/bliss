@@ -1,0 +1,152 @@
+open Containers;
+open Types;
+
+/* Special forms */
+
+let rec lower_do_block = body_items => {
+  /* (do ...) */
+  let body = lower_body(body_items);
+
+  Ast.Do_block({ body: body });
+}
+
+and lower_params = params => {
+  let rec aux = acc =>
+    fun
+    | [] => List.rev(acc)
+
+    /* [...] */
+    | [Expr.Symbol(name), ...rest] => aux([name, ...acc], rest)
+
+    | _ => failwith("Lambda parameters must be symbols");
+
+  aux([], params);
+}
+
+and lower_lambda =
+  fun
+  | [] => failwith("Malformed lambda function")
+
+  /* (fn [...] (...)) */
+  | [Expr.Value_list(param_items), ...body_items] => {
+      let params = lower_params(param_items);
+      let body = lower_body(body_items);
+
+      Ast.Lambda({
+        params,
+        body,
+      });
+    }
+
+  | _ => failwith("Wrong number of args for lambda function")
+
+and lower_let_binding =
+  fun
+  | [] => failwith("Malformed let binding")
+
+  /* (let x 5) */
+  | [Expr.Symbol(name), value_item] => {
+      let value = lower_expr(value_item);
+
+      Ast.Let_binding({
+        name,
+        value,
+      });
+    }
+
+  | _ => failwith("Wrong number of args for let binding")
+
+and lower_if_cond =
+  fun
+  | [] => failwith("Malformed if conditional")
+
+  /* (if (...) then) */
+  | [pred_item, then_item] => {
+      let pred = lower_expr(pred_item);
+      let then_ = lower_expr(then_item);
+
+      Ast.If_cond({
+        pred,
+        then_,
+        else_: None,
+      });
+    }
+
+  /* (if (...) then else) */
+  | [pred_item, then_item, else_item] => {
+      let pred = lower_expr(pred_item);
+      let then_ = lower_expr(then_item);
+      let else_ = lower_expr(else_item);
+
+      Ast.If_cond({
+        pred,
+        then_,
+        else_: Some(else_),
+      });
+    }
+
+  | _ => failwith("Wrong number of args for if conditional")
+
+and lower_func_call = (callee_item, arg_items) => {
+  let callee = lower_expr(callee_item);
+  let args = lower_body(arg_items);
+
+  Ast.Func_call({
+    callee,
+    args,
+  });
+}
+
+/* List expr */
+and lower_list = items =>
+  switch (items) {
+  | [] => failwith("Empty expression")
+
+  | [head, ...args] =>
+    switch (head) {
+    | Expr.Symbol("do") => lower_do_block(args)
+    | Expr.Symbol("fn") => lower_lambda(args)
+    | Expr.Symbol("let") => lower_let_binding(args)
+    | Expr.Symbol("if") => lower_if_cond(args)
+
+    | _ => lower_func_call(head, args)
+    }
+  }
+
+/* Primitive expr */
+and lower_expr =
+  fun
+  /* Expr lists */
+  | Expr.List(items) => lower_list(items)
+
+  /* Value lists */
+  | Expr.Value_list(items) => Ast.List_literal({ value: lower_body(items) })
+
+  /* Primitive values */
+  | Expr.String(value) => Ast.String({ value: value })
+  | Expr.Number(value) => Ast.Number({ value: value })
+
+  /* Builtin values */
+  | Expr.Symbol("true") => Ast.Boolean({ value: true })
+  | Expr.Symbol("false") => Ast.Boolean({ value: false })
+  | Expr.Symbol("nil") => Ast.Unit
+
+  /* Variables */
+  | Expr.Symbol(name) => Ast.Variable({ name: name })
+
+/* List of exprs */
+and lower_body = items => List.map(lower_expr, items);
+
+let lower_program =
+  fun
+  | Expr.List([]) => failwith("Empty program")
+
+  | Expr.List(body_items) => {
+      let body = lower_body(body_items);
+
+      Ast.Program({ body: body });
+    }
+
+  | _ => failwith("Malformed program");
+
+let lower = syntax => lower_program(syntax);
