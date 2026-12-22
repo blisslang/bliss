@@ -40,6 +40,33 @@ and lower_lambda =
 
   | _ => failwith("Wrong number of args for lambda function")
 
+and lower_def =
+  fun
+  | []
+  | [Expr.Symbol(_)] => failwith("Malformed function definition")
+
+  // (def name [...] (...))
+  | [Expr.Symbol(name), Expr.Value_list(_) as param_item, ...body_items] => {
+      let value = lower_lambda([param_item, ...body_items]);
+
+      Ast.Let_binding({
+        name,
+        value,
+      });
+    }
+
+  // (def name (...))
+  | [Expr.Symbol(name), ...body_items] => {
+      let value = lower_lambda([Expr.Value_list([]), ...body_items]);
+
+      Ast.Let_binding({
+        name,
+        value,
+      });
+    }
+
+  | _ => failwith("Function name must be a symbol")
+
 and lower_let_binding =
   fun
   | [] => failwith("Malformed let binding")
@@ -87,6 +114,32 @@ and lower_if_cond =
 
   | _ => failwith("Wrong number of args for if conditional")
 
+and lower_cond =
+  fun
+  | [] => failwith("Malformed conditional")
+
+  // [else ...]
+  | [Expr.Value_list([Expr.Symbol("else"), else_item])] =>
+    lower_expr(else_item)
+
+  | [Expr.Value_list([Expr.Symbol("else"), _]), ..._] =>
+    failwith("Else must be the last branch in conditional")
+
+  // [(...) then]
+  | [Expr.Value_list([pred_item, then_item]), ...rest] => {
+      let pred = lower_expr(pred_item);
+      let then_ = lower_expr(then_item);
+      let else_ = List.is_empty(rest) ? None : Some(lower_cond(rest));
+
+      Ast.If_cond({
+        pred,
+        then_,
+        else_,
+      });
+    }
+
+  | _ => failwith("Malformed branch in conditional")
+
 and lower_func_call = (callee_item, arg_items) => {
   let callee = lower_expr(callee_item);
   let args = lower_body(arg_items);
@@ -109,12 +162,14 @@ and lower_list = items =>
 
     // Functions
     | Expr.Symbol("fn") => lower_lambda(args)
+    | Expr.Symbol("def") => lower_def(args)
 
     // Variables
     | Expr.Symbol("let") => lower_let_binding(args)
 
     // Control flow
     | Expr.Symbol("if") => lower_if_cond(args)
+    | Expr.Symbol("cond") => lower_cond(args)
 
     | _ => lower_func_call(head, args)
     }

@@ -8,12 +8,19 @@ let code =
     n
     (+ (fib (- n 1)) (fib (- n 2))))))
 
-(let main (fn []
+(def describe [n]
+  (cond
+    [(< n 10) "small"]
+    [(< n 100) "medium"]
+    [else "large"]))
+
+(def main
   (let res (fib 8))
   (if true
     (do
       (print "Fib result:")
-      (print res)))))
+      (print res)
+      (print (describe res)))))
   |}
   |> String.trim;
 
