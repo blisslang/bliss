@@ -21,6 +21,7 @@
  (description "A longer description")
  (depends
    ocaml
+   (reason (>= 3.18.0))
    containers
    ppxlib)
  (tags

@@ -1,0 +1,19 @@
+(version 20261126)
+
+(build
+ (all_platforms
+  ((action
+    (progn
+     (when %{pkg-self:dev} (run dune subst))
+     (run dune build -p %{pkg-self:name} -j %{jobs} @install))))))
+
+(depends
+ (all_platforms
+  (dune ocaml)))
+
+(source
+ (fetch
+  (url
+   https://gitlab.inria.fr/fpottier/fix/-/archive/20261126/archive.tar.gz)
+  (checksum
+   sha512=ff47c6a6de992e718e1eae1364dd7c4cc4297cec4f6575d675dee0f4a80b79f413235df9467ecd29be2b6884c43b4410b129f5f2d0bc9919022a19901e0f3028)))

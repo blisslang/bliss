@@ -1,0 +1,116 @@
+diff --git a/bitsets/dune-project b/bitsets/dune-project
+deleted file mode 100644
+index 8c1229d..0000000
+--- a/bitsets/dune-project
++++ /dev/null
+@@ -1,18 +0,0 @@
+-(lang dune 2.8)
+-(name vendored_bitsets)
+-(generate_opam_files true)
+-(package
+-  (name vendored_bitsets)
+-  (authors "François Pottier <francois.pottier@inria.fr>")
+-  (maintainers "François Pottier <francois.pottier@inria.fr>")
+-  (source (uri git+https://github.com/fpottier/bitsets.git))
+-  (homepage https://github.com/fpottier/bitsets/)
+-  (bug_reports https://github.com/fpottier/bitsets/issues)
+-  (synopsis "Several implementations of bit sets")
+-  (license "LGPL-2.0-only WITH OCaml-LGPL-linking-exception")
+-  (depends
+-    (ocaml (>= 4.14))
+-    (monolith (and :with-test (>= 20250922)))
+-    (ocamlfind :with-test)
+-  )
+-)
+diff --git a/bitsets/src/dune b/bitsets/src/dune
+index 955e130..25611ee 100644
+--- a/bitsets/src/dune
++++ b/bitsets/src/dune
+@@ -1,7 +1,6 @@
+ ;; This is a library.
+ (library
+   (name vendored_bitsets)
+-  (public_name vendored_bitsets)
+ )
+ 
+ ;; Warnings are enabled in development builds and disabled in release builds.
+diff --git a/fix/dune-project b/fix/dune-project
+deleted file mode 100644
+index 0463bbd..0000000
+--- a/fix/dune-project
++++ /dev/null
+@@ -1,16 +0,0 @@
+-(lang dune 2.8)
+-(name vendored_fix)
+-(generate_opam_files true)
+-(package
+-  (name vendored_fix)
+-  (authors "François Pottier <francois.pottier@inria.fr>")
+-  (maintainers "François Pottier <francois.pottier@inria.fr>")
+-  (source (uri git+https://gitlab.inria.fr/fpottier/fix.git))
+-  (homepage https://gitlab.inria.fr/fpottier/fix)
+-  (bug_reports https://gitlab.inria.fr/fpottier/fix/issues)
+-  (synopsis "Algorithmic building blocks for memoization, recursion, and more")
+-  (license "LGPL-2.0-only WITH OCaml-LGPL-linking-exception")
+-  (depends
+-    (ocaml (>= 4.03))
+-  )
+-)
+diff --git a/fix/src/dune b/fix/src/dune
+index b59729a..6ddbfe3 100644
+--- a/fix/src/dune
++++ b/fix/src/dune
+@@ -1,5 +1,4 @@
+ (library
+   (name vendored_fix)
+-  (public_name vendored_fix)
+   (synopsis "An on-demand, incremental fixed point computation algorithm")
+ )
+diff --git a/pprint/dune-project b/pprint/dune-project
+deleted file mode 100644
+index 31a7429..0000000
+--- a/pprint/dune-project
++++ /dev/null
+@@ -1 +0,0 @@
+-(lang dune 1.3)
+diff --git a/pprint/src/dune b/pprint/src/dune
+index ca452e1..4ce7113 100644
+--- a/pprint/src/dune
++++ b/pprint/src/dune
+@@ -5,8 +5,6 @@
+ 
+ (library
+   (name vendored_pprint)
+-  (public_name vendored_pprint)
+   (wrapped false)
+ )
+ 
+-(documentation)
+diff --git a/pprint/vendored_pprint.opam b/pprint/vendored_pprint.opam
+deleted file mode 100644
+index f22d9cf..0000000
+--- a/pprint/vendored_pprint.opam
++++ /dev/null
+@@ -1,22 +0,0 @@
+-opam-version: "2.0"
+-maintainer: "francois.pottier@inria.fr"
+-authors: [
+-  "François Pottier <francois.pottier@inria.fr>"
+-  "Nicolas Pouillard <np@nicolaspouillard.fr>"
+-]
+-license: "LGPL-2.0-only WITH OCaml-LGPL-linking-exception"
+-homepage: "https://github.com/fpottier/pprint"
+-dev-repo: "git+ssh://git@github.com/fpottier/pprint.git"
+-bug-reports: "francois.pottier@inria.fr"
+-build: [
+-  ["dune" "build" "-p" name "-j" jobs]
+-]
+-depends: [
+-  "ocaml" {>= "4.03"}
+-  "dune" {>= "1.3"}
+-]
+-synopsis: "A pretty-printing combinator library and rendering engine"
+-description: "This library offers a set of combinators for building so-called documents as
+-well as an efficient engine for converting documents to a textual, fixed-width
+-format. The engine takes care of indentation and line breaks, while respecting
+-the constraints imposed by the structure of the document and by the text width."
