@@ -3,7 +3,7 @@ open Types;
 
 let rec skip_comment =
   fun
-  | [] => failwith("Unterminated comment")
+  | [] => []
 
   | ['\n', ...rest] => rest
 
