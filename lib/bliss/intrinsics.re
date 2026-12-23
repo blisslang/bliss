@@ -23,6 +23,9 @@ let call = (name, args) =>
       print_endline(text);
       Unit;
 
-    | _ => failwith("Unknown intrinsic or wrong arguments: " ++ name)
+    | _ =>
+      failwith(
+        Printf.sprintf("Unknown intrinsic or wrong arguments: %s", name),
+      )
     }
   );

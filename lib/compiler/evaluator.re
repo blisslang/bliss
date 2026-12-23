@@ -23,7 +23,7 @@ let rec lookup = (env, name) =>
   switch (Value.(Hashtbl.find_opt(env.vars, name), env.parent)) {
   | (Some(value), _) => value
   | (None, Some(parent)) => lookup(parent, name)
-  | _ => failwith("Unbound variable: " ++ name)
+  | _ => failwith(Printf.sprintf("Unbound variable: %s", name))
   };
 
 let rec apply = arg =>
@@ -76,7 +76,7 @@ and eval = env =>
   | Ast.Program({ body: body_nodes }) => eval_body(env, body_nodes)
 
   | Ast.Module_def({ name, body: body_nodes }) => {
-      let scope = new_scope("mod " ++ name, Some(env));
+      let scope = new_scope(Printf.sprintf("mod %s", name), Some(env));
 
       eval_body(scope, body_nodes) |> ignore;
 
@@ -84,7 +84,11 @@ and eval = env =>
       // e.g. (mod math (def round ...)) get exposed as math/round in the parent scope
       Hashtbl.iter(
         (key, value) =>
-          define(env, name ++ Constants.module_separator ++ key, value),
+          define(
+            env,
+            Printf.sprintf("%s%s%s", name, Constants.module_separator, key),
+            value,
+          ),
         Value.(scope.vars),
       );
 

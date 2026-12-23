@@ -23,7 +23,7 @@ let rec show_value =
   fun
   | Lambda(_) => "<function>"
   | List(items) =>
-    "[" ++ String.concat(" ", List.map(show_value, items)) ++ "]"
+    Printf.sprintf("[%s]", String.concat(" ", List.map(show_value, items)))
   | Boolean(bool) => string_of_bool(bool)
   | String(string) => string
   | Number(number) => Printf.sprintf("%.15g", number)
@@ -37,15 +37,15 @@ let rec show_env = env =>
     let vars =
       Hashtbl.fold(
         (name, value, vars) =>
-          [name ++ " = " ++ show_value(value), ...vars],
+          [Printf.sprintf("%s = %s", name, show_value(value)), ...vars],
         env.vars,
         [],
       );
 
-    show_env(parent)
-    ++ " > "
-    ++ env.name
-    ++ " { "
-    ++ String.concat(", ", vars)
-    ++ " }";
+    Printf.sprintf(
+      "%s > %s { %s }",
+      show_env(parent),
+      env.name,
+      String.concat(", ", vars),
+    );
   };
