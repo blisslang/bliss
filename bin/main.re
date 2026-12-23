@@ -3,24 +3,12 @@ open Types;
 
 let code =
   {|
-(let fib (fn [n]
-  (if (< n 2)
-    n
-    (+ (fib (- n 1)) (fib (- n 2))))))
+(def adder [lhs rhs] (+ lhs rhs))
 
-(def describe [n]
-  (cond
-    [(< n 10) "small"]
-    [(< n 100) "medium"]
-    [else "large"]))
+(let add5 (adder 5))
 
 (def main
-  (let res (fib 8))
-  (if true
-    (do
-      (print "Fib result:")
-      (print res)
-      (print (describe res)))))
+ (print (add5 10)))
   |}
   |> String.trim;
 
@@ -45,4 +33,8 @@ let () = {
 
   let ast = Ast_lowering.lower(syntax);
   Printf.printf("AST:\n%s\n", Ast.show_node(ast));
+
+  print_endline("\n* Running program...");
+
+  Evaluator.run(ast);
 };

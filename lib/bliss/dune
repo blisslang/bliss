@@ -1,0 +1,5 @@
+(library
+ (name bliss_lib)
+ (libraries
+   containers
+   types))

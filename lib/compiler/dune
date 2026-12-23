@@ -2,4 +2,5 @@
  (name compiler)
  (libraries
    containers
-   types))
+   types
+   bliss_lib))
