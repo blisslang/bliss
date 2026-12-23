@@ -252,7 +252,7 @@ let check_top_level = body => {
 
 let lower_program =
   fun
-  | Expr.List([]) => failwith("Empty program")
+  | Expr.List([]) => Ast.Unit
 
   | Expr.List(body_items) => {
       let body = lower_body(body_items);
