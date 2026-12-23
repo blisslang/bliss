@@ -3,3 +3,11 @@
  (libraries
    containers
    types))
+
+(rule
+ (with-stdout-to
+  prelude.re
+   (progn
+    (echo "let code = {|")
+    (cat prelude.bliss)
+    (echo "|};"))))

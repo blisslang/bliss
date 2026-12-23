@@ -1,6 +1,5 @@
 type value =
   // Functions
-  | Builtin_func(value => value)
   | Lambda({
       params: list(string),
       body: list(Ast.node),
@@ -21,7 +20,6 @@ and env = {
 
 let rec show_value =
   fun
-  | Builtin_func(_)
   | Lambda(_) => "<function>"
   | List(items) =>
     "[" ++ String.concat(" ", List.map(show_value, items)) ++ "]"

@@ -151,6 +151,16 @@ and lower_func_call = (callee_item, arg_items) => {
   });
 }
 
+and lower_intrinsic = (name, arg_items) => {
+  // (@name ...)
+  let args = lower_body(arg_items);
+
+  Ast.Intrinsic({
+    name,
+    args,
+  });
+}
+
 // List expr
 and lower_list = items =>
   switch (items) {
@@ -171,6 +181,10 @@ and lower_list = items =>
     // Control flow
     | Expr.Symbol("if") => lower_if_cond(args)
     | Expr.Symbol("cond") => lower_cond(args)
+
+    // Intrinsics
+    | Expr.Symbol(name) when String.starts_with(~prefix="@", name) =>
+      lower_intrinsic(name, args)
 
     | _ => lower_func_call(head, args)
     }
@@ -200,12 +214,34 @@ and lower_expr =
 // List of exprs
 and lower_body = items => List.map(lower_expr, items);
 
+// Validates that the program is formatted correctly
+// - If main is defined -> no code is allowed outside of the main entrypoint (only definitions)
+// - If main is not defined -> runs the top-level code top to bottom without an entrypoint
+let check_top_level = body => {
+  let is_main =
+    fun
+    | Ast.Let_binding({ name: "main", _ }) => true
+
+    | _ => false;
+
+  let is_definition =
+    fun
+    | Ast.Let_binding(_) => true
+    | _ => false;
+
+  if (List.exists(is_main, body) && !List.for_all(is_definition, body)) {
+    failwith("Only definitions are allowed outside of (def main)");
+  };
+};
+
 let lower_program =
   fun
   | Expr.List([]) => failwith("Empty program")
 
   | Expr.List(body_items) => {
       let body = lower_body(body_items);
+
+      check_top_level(body);
 
       Ast.Program({ body: body });
     }

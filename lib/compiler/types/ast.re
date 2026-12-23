@@ -12,6 +12,10 @@ type node =
       callee: node,
       args: list(node),
     })
+  | Intrinsic({
+      name: string,
+      args: list(node),
+    })
   // Bindings
   | Let_binding({
       name: string,

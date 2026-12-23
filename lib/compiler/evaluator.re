@@ -20,8 +20,6 @@ let rec lookup = (env, name) =>
 
 let rec apply = arg =>
   fun
-  | Value.Builtin_func(func) => func(arg)
-
   | Value.Lambda({ params: [param, ...rest], body: body_nodes, env }) => {
       let scope = new_scope(Some(env));
 
@@ -41,6 +39,8 @@ let rec apply = arg =>
       };
     }
 
+  | Value.Lambda(_) => failwith("Function takes no arguments")
+
   | _ => failwith("Too many arguments passed to function")
 
 and call = args =>
@@ -54,7 +54,7 @@ and call = args =>
     }
 
   // Functions with params -> applies each arg to the function like an arrow, e.g. int -> int -> bool
-  | (Value.Lambda(_) | Value.Builtin_func(_)) as callee =>
+  | Value.Lambda(_) as callee =>
     List.fold_left(Fun.flip(apply), callee, args)
 
   | _ => failwith("Only functions can be called")
@@ -86,6 +86,13 @@ and eval = env =>
       let args = List.map(eval(env), arg_nodes);
 
       call(args, callee);
+    }
+
+  | Ast.Intrinsic({ name, args: arg_nodes }) => {
+      let args = List.map(eval(env), arg_nodes);
+
+      // Skips all bliss calling logic (currying, etc.) by calling directly into the Reason functions
+      Intrinsics.call(name, args);
     }
 
   // Bindings
@@ -126,14 +133,30 @@ and eval = env =>
 
   | Ast.Unit => Value.Unit;
 
-let run = program => {
-  let global_scope = new_scope(None);
+let run_prelude = () => {
+  let scope = new_scope(None);
 
-  Hashtbl.iter(define(global_scope), Builtins.builtins);
+  let prelude = Pipeline.compile(Prelude.code);
 
+  // Prelude -> defines the builtins, e.g. + and print
+  eval(scope, prelude) |> ignore;
+
+  scope;
+};
+
+let run_program = (program, prelude_scope) => {
+  let global_scope = new_scope(Some(prelude_scope));
+
+  // User program
   eval(global_scope, program) |> ignore;
 
-  let entrypoint = lookup(global_scope, "main");
+  // Run (def main) entrypoint if its defined
+  switch (Hashtbl.find_opt(Value.(global_scope.vars), "main")) {
+  | Some(entrypoint) => call([], entrypoint) |> ignore
+  | None => ()
+  };
+};
 
-  call([], entrypoint) |> ignore;
+let run = program => {
+  run_prelude() |> run_program(program);
 };

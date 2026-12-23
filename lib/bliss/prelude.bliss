@@ -1,0 +1,22 @@
+; Math
+(def + [lhs rhs] (@+ lhs rhs))
+(def - [lhs rhs] (@- lhs rhs))
+(def * [lhs rhs] (@* lhs rhs))
+(def / [lhs rhs] (@/ lhs rhs))
+
+; Booleans
+(def not [value] (if value false true))
+
+; Comparisons
+(def < [lhs rhs] (@< lhs rhs))
+(def = [lhs rhs] (@= lhs rhs))
+(def > [lhs rhs] (< rhs lhs))
+(def <= [lhs rhs] (not (> lhs rhs)))
+(def >= [lhs rhs] (not (< lhs rhs)))
+
+; Strings
+(def concat [lhs rhs] (@concat lhs rhs))
+(def show [value] (@show value))
+
+; I/O
+(def print [value] (@print (show value)))
