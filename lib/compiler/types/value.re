@@ -14,6 +14,7 @@ type value =
   | Unit
 
 and env = {
+  name: string,
   vars: Hashtbl.t(string, value),
   parent: option(env),
 };
@@ -27,3 +28,24 @@ let rec show_value =
   | String(string) => string
   | Number(number) => Printf.sprintf("%.15g", number)
   | Unit => "nil";
+
+let rec show_env = env =>
+  switch (env.parent) {
+  | None => env.name
+
+  | Some(parent) =>
+    let vars =
+      Hashtbl.fold(
+        (name, value, vars) =>
+          [name ++ " = " ++ show_value(value), ...vars],
+        env.vars,
+        [],
+      );
+
+    show_env(parent)
+    ++ " > "
+    ++ env.name
+    ++ " { "
+    ++ String.concat(", ", vars)
+    ++ " }";
+  };

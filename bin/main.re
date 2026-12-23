@@ -11,8 +11,8 @@ let code =
  (print (show (+ 10 5)))
 
  (print "Curried add5:")
- (print (show add5))
- (print (show (add5 10))))
+ (print (show math/add5))
+ (print (show (math/add5 10))))
   |}
   |> String.trim;
 
@@ -21,5 +21,5 @@ let () = {
 
   print_endline("RUNNNING:");
 
-  Evaluator.run(ast);
+  Evaluator.run(~debug=true, ast);
 };

@@ -2,14 +2,22 @@ open Containers;
 open Types;
 open Bliss_lib;
 
-let new_scope = parent =>
+let debug = ref(false);
+
+let new_scope = (name, parent) =>
   Value.{
+    name,
     vars: Hashtbl.create(8),
     parent,
   };
 
-let define = (env, name, value) =>
+let define = (env, name, value) => {
   Hashtbl.replace(Value.(env.vars), name, value);
+
+  if (debug^) {
+    print_endline(Value.show_env(env));
+  };
+};
 
 let rec lookup = (env, name) =>
   switch (Value.(Hashtbl.find_opt(env.vars, name), env.parent)) {
@@ -21,7 +29,7 @@ let rec lookup = (env, name) =>
 let rec apply = arg =>
   fun
   | Value.Lambda({ params: [param, ...rest], body: body_nodes, env }) => {
-      let scope = new_scope(Some(env));
+      let scope = new_scope("fn", Some(env));
 
       define(scope, param, arg);
 
@@ -48,7 +56,7 @@ and call = args =>
   // Functions with no params, e.g. main -> executes directly
   | Value.Lambda({ params: [], body: body_nodes, env })
       when List.is_empty(args) => {
-      let scope = new_scope(Some(env));
+      let scope = new_scope("fn", Some(env));
 
       eval_body(scope, body_nodes);
     }
@@ -68,14 +76,14 @@ and eval = env =>
   | Ast.Program({ body: body_nodes }) => eval_body(env, body_nodes)
 
   | Ast.Module_def({ name, body: body_nodes }) => {
-      let scope = new_scope(Some(env));
+      let scope = new_scope("mod " ++ name, Some(env));
 
       eval_body(scope, body_nodes) |> ignore;
 
       // Defines the vars inside the module scope in the parent scope namespaced by the module name
-      // e.g. (mod math (def round ...)) get exposed as math.round in the parent scope
+      // e.g. (mod math (def round ...)) get exposed as math/round in the parent scope
       Hashtbl.iter(
-        (key, value) => define(env, name ++ "." ++ key, value),
+        (key, value) => define(env, name ++ "/" ++ key, value),
         Value.(scope.vars),
       );
 
@@ -83,7 +91,7 @@ and eval = env =>
     }
 
   | Ast.Do_block({ body: body_nodes }) => {
-      let scope = new_scope(Some(env));
+      let scope = new_scope("do", Some(env));
 
       eval_body(scope, body_nodes);
     }
@@ -149,7 +157,7 @@ and eval = env =>
   | Ast.Unit => Value.Unit;
 
 let run_prelude = () => {
-  let scope = new_scope(None);
+  let scope = new_scope("prelude", None);
 
   let prelude = Pipeline.compile(Prelude.code);
 
@@ -160,7 +168,7 @@ let run_prelude = () => {
 };
 
 let run_program = (program, prelude_scope) => {
-  let global_scope = new_scope(Some(prelude_scope));
+  let global_scope = new_scope("global", Some(prelude_scope));
 
   // User program
   eval(global_scope, program) |> ignore;
@@ -172,6 +180,10 @@ let run_program = (program, prelude_scope) => {
   };
 };
 
-let run = program => {
-  run_prelude() |> run_program(program);
+let run = (~debug as is_debug=false, program) => {
+  let prelude_scope = run_prelude();
+
+  debug := is_debug;
+
+  run_program(program, prelude_scope);
 };
