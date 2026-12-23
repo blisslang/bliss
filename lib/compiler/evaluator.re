@@ -83,7 +83,8 @@ and eval = env =>
       // Defines the vars inside the module scope in the parent scope namespaced by the module name
       // e.g. (mod math (def round ...)) get exposed as math/round in the parent scope
       Hashtbl.iter(
-        (key, value) => define(env, name ++ "/" ++ key, value),
+        (key, value) =>
+          define(env, name ++ Constants.module_separator ++ key, value),
         Value.(scope.vars),
       );
 
@@ -174,7 +175,7 @@ let run_program = (program, prelude_scope) => {
   eval(global_scope, program) |> ignore;
 
   // Run (def main) entrypoint if its defined
-  switch (Hashtbl.find_opt(Value.(global_scope.vars), "main")) {
+  switch (Hashtbl.find_opt(Value.(global_scope.vars), Constants.entrypoint)) {
   | Some(entrypoint) => call([], entrypoint) |> ignore
   | None => ()
   };

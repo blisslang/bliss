@@ -198,7 +198,8 @@ and lower_list = items =>
     | Expr.Symbol("cond") => lower_cond(args)
 
     // Intrinsics
-    | Expr.Symbol(name) when String.starts_with(~prefix="@", name) =>
+    | Expr.Symbol(name)
+        when String.starts_with(~prefix=Constants.intrinsic_prefix, name) =>
       lower_intrinsic(name, args)
 
     | _ => lower_func_call(head, args)
@@ -235,7 +236,9 @@ and lower_body = items => List.map(lower_expr, items);
 let check_top_level = body => {
   let is_main =
     fun
-    | Ast.Let_binding({ name: "main", _ }) => true
+    | Ast.Let_binding({ name, _ })
+        when String.equal(name, Constants.entrypoint) =>
+      true
 
     | _ => false;
 
