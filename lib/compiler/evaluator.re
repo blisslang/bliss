@@ -18,23 +18,45 @@ let rec lookup = (env, name) =>
   | _ => failwith("Unbound variable: " ++ name)
   };
 
-let rec call = args =>
+let rec apply = arg =>
+  fun
+  | Value.Lambda({ params: [param, ...rest], body: body_nodes, env }) => {
+      let scope = new_scope(Some(env));
+
+      define(scope, param, arg);
+
+      switch (rest) {
+      // No more args -> evaluate the function body
+      | [] => eval_body(scope, body_nodes)
+
+      // One or more args left -> apply arg and return the rest of the function
+      | rest_params =>
+        Value.Lambda({
+          params: rest_params,
+          body: body_nodes,
+          env: scope,
+        })
+      };
+    }
+
+  | Value.Lambda(_) => failwith("Function takes no arguments")
+
+  | _ => failwith("Only functions can be called")
+
+and call = args =>
   fun
   | Value.Builtin_func(func) => func(args)
 
-  | Value.Lambda({ params, body: body_nodes, env })
-      when List.compare_lengths(params, args) == 0 => {
+  // Functions with no params, e.g. main -> executes directly
+  | Value.Lambda({ params: [], body: body_nodes, env })
+      when List.is_empty(args) => {
       let scope = new_scope(Some(env));
-
-      List.iter2(define(scope), params, args);
 
       eval_body(scope, body_nodes);
     }
 
-  | Value.Lambda(_) =>
-    failwith("Wrong number of arguments passed to function")
-
-  | _ => failwith("Only functions can be called")
+  // Functions with params -> applies each arg to the function like an arrow, e.g. int -> int -> bool
+  | callee => List.fold_left(Fun.flip(apply), callee, args)
 
 and eval_body = (env, body) =>
   List.fold_left((_, node) => eval(env, node), Value.Unit, body)

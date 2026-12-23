@@ -3,12 +3,13 @@ open Types;
 
 let code =
   {|
-(def adder [lhs rhs] (+ lhs rhs))
+(def add [lhs rhs] (+ lhs rhs))
 
-(let add5 (adder 5))
+(let add5 (add 5))
 
 (def main
- (print (add5 10)))
+ (print "Regular add no weird shiii (10 + 5):" (add 10 5))
+ (print "Curried add5 (10 + 5):" (add5 10)))
   |}
   |> String.trim;
 
