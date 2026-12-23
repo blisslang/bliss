@@ -37,3 +37,6 @@ setup.log
 
 # Local OPAM switch
 _opam/
+
+# Zipped project archives, etc.
+*.zip
