@@ -67,6 +67,21 @@ and eval = env =>
   // Program structure
   | Ast.Program({ body: body_nodes }) => eval_body(env, body_nodes)
 
+  | Ast.Module_def({ name, body: body_nodes }) => {
+      let scope = new_scope(Some(env));
+
+      eval_body(scope, body_nodes) |> ignore;
+
+      // Defines the vars inside the module scope in the parent scope namespaced by the module name
+      // e.g. (mod math (def round ...)) get exposed as math.round in the parent scope
+      Hashtbl.iter(
+        (key, value) => define(env, name ++ "." ++ key, value),
+        Value.(scope.vars),
+      );
+
+      Value.Unit;
+    }
+
   | Ast.Do_block({ body: body_nodes }) => {
       let scope = new_scope(Some(env));
 
@@ -88,7 +103,7 @@ and eval = env =>
       call(args, callee);
     }
 
-  | Ast.Intrinsic({ name, args: arg_nodes }) => {
+  | Ast.Intrinsic_func({ name, args: arg_nodes }) => {
       let args = List.map(eval(env), arg_nodes);
 
       // Skips all bliss calling logic (currying, etc.) by calling directly into the Reason functions

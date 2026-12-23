@@ -2,6 +2,10 @@
 type node =
   // Program structure
   | Program({body: list(node)})
+  | Module_def({
+      name: string,
+      body: list(node),
+    })
   | Do_block({body: list(node)})
   // Functions
   | Lambda({
@@ -12,7 +16,7 @@ type node =
       callee: node,
       args: list(node),
     })
-  | Intrinsic({
+  | Intrinsic_func({
       name: string,
       args: list(node),
     })

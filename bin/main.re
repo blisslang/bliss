@@ -3,9 +3,8 @@ open Types;
 
 let code =
   {|
-(let delims ["(" ")" "[" "]" ";"])
-
-(let add5 (+ 5))
+(mod math
+ (let add5 (+ 5)))
 
 (def main
  (print "Regular add (10 + 5):")

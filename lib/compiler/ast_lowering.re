@@ -3,7 +3,21 @@ open Types;
 
 // Special forms
 
-let rec lower_do_block = body_items => {
+let rec lower_module_def =
+  fun
+  // (mod name ...)
+  | [Expr.Symbol(name), ...body_items] => {
+      let body = lower_body(body_items);
+
+      Ast.Module_def({
+        name,
+        body,
+      });
+    }
+
+  | _ => failwith("Malformed module definition")
+
+and lower_do_block = body_items => {
   // (do ...)
   let body = lower_body(body_items);
 
@@ -155,7 +169,7 @@ and lower_intrinsic = (name, arg_items) => {
   // (@name ...)
   let args = lower_body(arg_items);
 
-  Ast.Intrinsic({
+  Ast.Intrinsic_func({
     name,
     args,
   });
@@ -169,6 +183,7 @@ and lower_list = items =>
   | [head, ...args] =>
     switch (head) {
     // Program structure
+    | Expr.Symbol("mod") => lower_module_def(args)
     | Expr.Symbol("do") => lower_do_block(args)
 
     // Functions
@@ -226,6 +241,7 @@ let check_top_level = body => {
 
   let is_definition =
     fun
+    | Ast.Module_def(_)
     | Ast.Let_binding(_) => true
     | _ => false;
 
