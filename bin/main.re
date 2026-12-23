@@ -5,6 +5,8 @@ let code =
   {|
 (def add [lhs rhs] (+ lhs rhs))
 
+(let plus5 (+ 5))
+
 (let add5 (add 5))
 
 (def main

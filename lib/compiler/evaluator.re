@@ -20,6 +20,8 @@ let rec lookup = (env, name) =>
 
 let rec apply = arg =>
   fun
+  | Value.Builtin_func(func) => func(arg)
+
   | Value.Lambda({ params: [param, ...rest], body: body_nodes, env }) => {
       let scope = new_scope(Some(env));
 
@@ -39,14 +41,10 @@ let rec apply = arg =>
       };
     }
 
-  | Value.Lambda(_) => failwith("Function takes no arguments")
-
-  | _ => failwith("Only functions can be called")
+  | _ => failwith("Too many arguments passed to function")
 
 and call = args =>
   fun
-  | Value.Builtin_func(func) => func(args)
-
   // Functions with no params, e.g. main -> executes directly
   | Value.Lambda({ params: [], body: body_nodes, env })
       when List.is_empty(args) => {
@@ -56,7 +54,10 @@ and call = args =>
     }
 
   // Functions with params -> applies each arg to the function like an arrow, e.g. int -> int -> bool
-  | callee => List.fold_left(Fun.flip(apply), callee, args)
+  | (Value.Lambda(_) | Value.Builtin_func(_)) as callee =>
+    List.fold_left(Fun.flip(apply), callee, args)
+
+  | _ => failwith("Only functions can be called")
 
 and eval_body = (env, body) =>
   List.fold_left((_, node) => eval(env, node), Value.Unit, body)

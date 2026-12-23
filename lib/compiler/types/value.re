@@ -1,6 +1,6 @@
 type value =
   // Functions
-  | Builtin_func(list(value) => value)
+  | Builtin_func(value => value)
   | Lambda({
       params: list(string),
       body: list(Ast.node),

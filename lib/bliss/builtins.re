@@ -4,17 +4,20 @@ open Types;
 let numerical_op = (name, op_func) => (
   name,
   Value.Builtin_func(
-    fun
-    | [Value.Number(lhs), Value.Number(rhs)] => op_func(lhs, rhs)
+    lhs =>
+      Value.Builtin_func(
+        rhs =>
+          switch (lhs, rhs) {
+          | (Value.Number(lhs), Value.Number(rhs)) => op_func(lhs, rhs)
 
-    | _ => failwith(name ++ " expects two numbers"),
+          | _ => failwith(name ++ " expects two numbers")
+          },
+      ),
   ),
 );
 
-let print = args => {
-  let texts = List.map(Value.show_value, args);
-
-  print_endline(String.concat(" ", texts));
+let print = value => {
+  print_endline(Value.show_value(value));
 
   Value.Unit;
 };
