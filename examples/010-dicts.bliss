@@ -7,6 +7,9 @@
 (println (dict/has? "age" ada)) ; true
 (println (dict/keys ada)) ; [name age]
 
+(println (dict/empty? ada)) ; false
+(println (dict/not-empty? ada)) ; true
+
 ; You always get a new dict back
 (let older (dict/set "age" 37 ada))
 

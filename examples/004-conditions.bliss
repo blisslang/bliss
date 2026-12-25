@@ -14,7 +14,7 @@
     (println "Welcome!")
     (println "Come on in")))
 
-; [cond] is used for more than two choices, sort-of like a switch in other languages
+; [cond] is used for more than two choices, sort-of like a switch in other C like languages
 ; The order matters, so the first matching case wins, use [else] for the default case
 (def size [n]
   (cond

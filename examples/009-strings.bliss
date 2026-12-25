@@ -10,6 +10,9 @@
 (println (string/replace "World" "Bliss" trimmed)) ; Hello, Bliss!
 (println (string/starts-with? "Hello" trimmed)) ; true
 
+(println (string/empty? trimmed)) ; false
+(println (string/not-empty? trimmed)) ; true
+
 ; [split] and [join] go between text and lists
 (let words (string/split " " "the quick brown fox"))
 

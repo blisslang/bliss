@@ -17,7 +17,7 @@
 
 ; This makes [map] and [filter] really short to write in a lot of cases
 (println (list/map (* 2) [1 2 3])) ; [2 4 6]
-(println (list/filter (!= "") ["a" "" "b"])) ; [a b]
+(println (list/filter (!= "") ["a" "" "b"])) ; [a b], could use [string/not-empty?] instead of [(!= "")]
 
 ; Functions remember where they were made
 (def greeter [greeting]

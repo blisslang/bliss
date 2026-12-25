@@ -1,5 +1,5 @@
 ; [let] gives a name to a value
-; All let bindings are immutable
+; All [let] bindings are immutable
 
 (let name "Ada")
 (let age 36)
