@@ -31,7 +31,7 @@
 
   (def map [f items] (@list/map f items))
   (def filter [f items] (@list/filter f items))
-  (def reduce [f start items] (@list/reduce f start items))
+  (def fold [f start items] (@list/fold f start items))
   (def each [f items] (@list/each f items))
   (def find [f items] (@list/find f items))
   (def any? [f items] (@list/any? f items))

@@ -65,7 +65,7 @@ let call = (~apply, name, args) => {
       List(List.map(item => func |> apply([item]), items))
     | ("@list/filter", [func, List(items)]) =>
       List(List.filter(is_true(func), items))
-    | ("@list/reduce", [func, start, List(items)]) =>
+    | ("@list/fold", [func, start, List(items)]) =>
       List.fold_left(
         (acc, item) => func |> apply([acc, item]),
         start,
