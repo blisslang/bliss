@@ -21,6 +21,7 @@
 (mod list
   (def length [items] (@list/length items))
   (def empty? [items] (= items []))
+  (def not-empty? [items] (!= items []))
   (def contains? [item items] (@list/contains? item items))
 
   (def first [items] (@list/first items))
@@ -47,12 +48,14 @@
 
 (mod string
   (def length [text] (@string/length text))
+  (def empty? [text] (= text ""))
+  (def not-empty? [text] (!= text ""))
   (def contains? [part text] (@string/contains? part text))
   (def starts-with? [part text] (@string/starts-with? part text))
   (def ends-with? [part text] (@string/ends-with? part text))
 
-  (def upper [text] (@string/upper text))
-  (def lower [text] (@string/lower text))
+  (def to-upper [text] (@string/to-upper text))
+  (def to-lower [text] (@string/to-lower text))
   (def trim [text] (@string/trim text))
   (def replace [old new text] (@string/replace old new text))
 
@@ -68,6 +71,8 @@
   (def keys [dict] (list/map list/first dict))
   (def values [dict] (list/map list/last dict))
   (def has? [key dict] (list/contains? key (keys dict)))
+  (def empty? [dict] (list/empty? dict))
+  (def not-empty? [dict] (list/not-empty? dict))
 
   (def get [key dict]
     (let entry (list/find (fn [entry] (= (list/first entry) key)) dict))

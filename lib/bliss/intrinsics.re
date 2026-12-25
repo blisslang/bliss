@@ -108,9 +108,9 @@ let call = (~apply, name, args) => {
       Boolean(String.starts_with(~prefix=part, text))
     | ("@string/ends-with?", [String(part), String(text)]) =>
       Boolean(String.ends_with(~suffix=part, text))
-    | ("@string/upper", [String(text)]) =>
+    | ("@string/to-upper", [String(text)]) =>
       String(String.uppercase_ascii(text))
-    | ("@string/lower", [String(text)]) =>
+    | ("@string/to-lower", [String(text)]) =>
       String(String.lowercase_ascii(text))
     | ("@string/trim", [String(text)]) => String(String.trim(text))
     | ("@string/replace", [String(""), String(_), String(text)]) =>
