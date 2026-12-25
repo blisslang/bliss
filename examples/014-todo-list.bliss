@@ -1,0 +1,67 @@
+; A todo list, saved in todo.txt with one task per line
+
+(let path "todo.txt")
+
+(def load
+  (if (file/exists? path)
+    (|> (file/read path)
+        (string/split "\n")
+        (list/filter string/not-empty?))
+    []))
+
+(def save [tasks]
+  (|> tasks
+      (string/join "\n")
+      (file/write path)))
+
+(def show-task [number tasks]
+  (println (string/join ". " [number (list/get (- number 1) tasks)])))
+
+(def show-tasks [tasks]
+  (println "Tasks:")
+  (list/each (fn [number] (show-task number tasks))
+             (list/range 1 (+ (list/length tasks) 1))))
+
+(def remove [number tasks]
+  (list/concat (list/take (- number 1) tasks) (list/drop number tasks)))
+
+(def update [tasks]
+  (save tasks)
+  (show-tasks tasks)
+  (ask tasks))
+
+(def ask [tasks]
+  (fmt/print "> ")
+  (let line (io/read-line))
+
+  (if (or (= line nil) (= line "quit") (= line "q"))
+    (println "Bye!")
+    (run (string/split " " line) tasks)))
+
+; e.g. ["add" "buy" "milk"]
+(def run [words tasks]
+  (let command (list/first words))
+  (let text (|> (list/drop 1 words) (string/join " ")))
+  (let number (string/to-number text))
+
+  (cond
+    [(= command "list")
+     (do
+       (show-tasks tasks)
+       (ask tasks))]
+
+    [(and (= command "add") (string/not-empty? text))
+     (update (list/concat tasks [text]))]
+
+    [(and (= command "done") (!= number nil))
+     (update (remove number tasks))]
+
+    [else
+     (do
+       (println "Commands: list, add <task>, done <number>, quit, q")
+       (ask tasks))]))
+
+(def main
+  (let tasks (load))
+  (show-tasks tasks)
+  (ask tasks))

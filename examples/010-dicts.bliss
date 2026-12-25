@@ -1,0 +1,38 @@
+; Dicts store values by key, and are just lists of [key value]
+
+(let ada [["name" "Ada"] ["age" 36]])
+
+(println (dict/get "name" ada)) ; Ada
+(println (dict/get "email" ada)) ; nil
+(println (dict/has? "age" ada)) ; true
+(println (dict/keys ada)) ; [name age]
+
+; You always get a new dict back
+(let older (dict/set "age" 37 ada))
+
+(println (dict/get "age" older)) ; 37
+(println (dict/get "age" ada)) ; 36
+
+; A list of dicts
+(let people [ada
+             [["name" "Bob"] ["age" 25]]
+             [["name" "Eve"] ["age" 51]]])
+
+(println (list/map (dict/get "name") people)) ; [Ada Bob Eve]
+
+; The name of the youngest person
+(|> people
+    (list/sort-by (dict/get "age"))
+    list/first
+    (dict/get "name")
+    println) ; Bob
+
+; Counting words
+(def count-word [counts word]
+  (let count (dict/get word counts))
+  (dict/set word (if (= count nil) 1 (+ count 1)) counts))
+
+(|> "the cat and the dog and the bird"
+    (string/split " ")
+    (list/fold count-word [])
+    println) ; [[the 3] [cat 1] [and 2] [dog 1] [bird 1]]

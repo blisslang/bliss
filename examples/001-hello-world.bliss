@@ -1,2 +1,4 @@
+; Just the standard hello-world application
+
 (def main
   (println "Hello, world!"))

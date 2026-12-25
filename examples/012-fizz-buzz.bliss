@@ -1,0 +1,14 @@
+; "Fizz" for multiples of 3, "Buzz" for multiples of 5, and "FizzBuzz" for both
+
+(def fizz-buzz [n]
+  ; Functions can be defined anywhere, including inside other functions
+  (def multiple-of? [x] (= (% n x) 0))
+
+  (cond
+    [(multiple-of? 15) "FizzBuzz"]
+    [(multiple-of? 3) "Fizz"]
+    [(multiple-of? 5) "Buzz"]
+    [else n]))
+
+(def main
+  (list/each (fn [n] (println (fizz-buzz n))) (list/range 1 16)))

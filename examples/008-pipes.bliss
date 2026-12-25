@@ -1,0 +1,25 @@
+; [|>] sends a value through functions, one after the other
+; Without it you have to read nested calls from the inside out
+
+(let numbers [5 3 8 1])
+
+; These two do the same thing
+(println (list/first (list/reverse (list/sort numbers)))) ; 8
+(println (|> numbers list/sort list/reverse list/first)) ; 8
+
+; The value goes in as the last argument, so with currying a step can have its other arguments filled in
+(|> numbers
+    (list/filter (fn [n] (> n 2)))
+    (list/map (* 10))
+    (list/fold + 0)
+    println) ; 160
+
+; If the value shouldn't go last, use a small lambda [fn] to put it where you want
+(println (|> 10 (fn [n] (- n 3)) (* 2))) ; 14
+
+(def average [items]
+  (|> items
+      (list/fold + 0)
+      (fn [total] (/ total (list/length items)))))
+
+(println (average [1 2 3 4])) ; 2.5

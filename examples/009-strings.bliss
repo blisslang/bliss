@@ -1,0 +1,28 @@
+; Strings never change, so you always get a new one
+; Lengths are in characters and not bytes, so "å" is 1 long
+
+(let text "  Hello, World!  ")
+(let trimmed (string/trim text))
+
+(println trimmed) ; Hello, World!
+(println (string/length trimmed)) ; 13
+(println (string/to-upper trimmed)) ; HELLO, WORLD!
+(println (string/replace "World" "Bliss" trimmed)) ; Hello, Bliss!
+(println (string/starts-with? "Hello" trimmed)) ; true
+
+; [split] and [join] go between text and lists
+(let words (string/split " " "the quick brown fox"))
+
+(println (list/length words)) ; 4
+(println (string/join "-" words)) ; the-quick-brown-fox
+
+; An empty separator splits a string into a list of characters
+(def reverse [text] (|> text (string/split "") list/reverse (string/join "")))
+(def palindrome? [text] (= text (reverse text)))
+
+(println (reverse "bliss")) ; ssilb
+(println (palindrome? "racecar")) ; true
+
+; [to-number] gives [nil] if the string isn't a valid number
+(println (+ 1 (string/to-number "41"))) ; 42
+(println (string/to-number "hello")) ; nil

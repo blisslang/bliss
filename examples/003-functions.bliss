@@ -1,0 +1,26 @@
+; [def] makes a function
+; Returns are implicit so the last value is the return value
+; All functions are lambda functions (closures), [def] is desugared to a lambda function attached to a [let] binding
+
+(def square [n] (* n n))
+
+(println (square 5)) ; 25
+
+(def area [width height] (* width height))
+
+(println (area 3 4)) ; 12
+
+; You can skip the brackets when there are no parameters
+(def say-hi (println "Hi!"))
+
+(say-hi)
+
+; A function can have several steps
+(def circle-area [radius]
+  (let squared (* radius radius))
+  (* math/pi squared))
+
+(println (math/round (circle-area 10))) ; 314
+
+; fn makes a function without a name
+(println ((fn [a b] (- a b)) 10 3)) ; 7

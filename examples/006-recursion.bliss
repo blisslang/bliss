@@ -1,0 +1,26 @@
+; There are no loops, so recursion is the preferred way to do looping operations
+
+; All functions are automatically made recursive, so no "rec" keyword or anything is required
+(def countdown [n]
+  (if (= n 0)
+    (println "Liftoff!")
+    (do
+      (println n)
+      (countdown (- n 1)))))
+
+(countdown 3)
+
+(def factorial [n]
+  (if (<= n 1)
+    1
+    (* n (factorial (- n 1)))))
+
+(println (factorial 5)) ; 120
+
+(def fib [n]
+  (if (< n 2)
+    n
+    (+ (fib (- n 1)) (fib (- n 2)))))
+
+; Often you dont need to use recursion, [range] and [map] do the job
+(println (list/map fib (list/range 0 10))) ; [0 1 1 2 3 5 8 13 21 34]

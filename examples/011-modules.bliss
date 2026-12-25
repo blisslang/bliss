@@ -1,0 +1,17 @@
+; Modules put related things together in their own scope, namespaced by the module name
+; At the moment everything defined in a module is public and is exposed to the parent scope
+
+(mod temperature
+  (let freezing 0)
+
+  (def to-fahrenheit [celsius] (+ (* celsius 1.8) 32))
+  (def to-celsius [fahrenheit] (/ (- fahrenheit 32) 1.8))
+
+  ; Inside the module you don't need the prefix
+  (def freezing? [celsius] (<= celsius freezing)))
+
+(def main
+  ; The syntax <module>/<member> is how you use something exposed from a module
+  (println (temperature/to-fahrenheit 100)) ; 212
+  (println (temperature/to-celsius 212)) ; 100
+  (println (temperature/freezing? -5))) ; true

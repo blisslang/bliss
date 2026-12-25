@@ -1,0 +1,28 @@
+; Guess a secret number between 1 and 100
+
+(def ask [secret tries]
+  (fmt/print "Your guess: ")
+  (let line (io/read-line))
+
+  (if (or (= line nil) (= line "q"))
+    (println "Bye!")
+    (check (string/to-number line) secret tries)))
+
+(def check [guess secret tries]
+  (cond
+    [(= guess nil)
+     (do
+       (println "Not a valid number")
+       (ask secret tries))]
+
+    [(= guess secret)
+     (println (string/join " " ["Correct! You got it in" tries "tries."]))]
+
+    [else
+     (do
+       (println (if (< guess secret) "Too low" "Too high"))
+       (ask secret (+ tries 1)))]))
+
+(def main
+  (println "I'm thinking of a number between 1 and 100, try to guess it! (q to quit)")
+  (ask (math/random 1 100) 1))

@@ -1,0 +1,28 @@
+; Lists can hold anything, of any type
+; They are immutable singly-linked lists under the hood, so prepending is preferred and length operations are slow
+
+; Use [] to construct a list
+(let numbers [3 1 2])
+
+(println numbers) ; [3 1 2]
+(println (list/length numbers)) ; 3
+(println (list/first numbers)) ; 3
+(println (list/get 1 numbers)) ; 1
+(println (list/contains? 2 numbers)) ; true
+
+; Lists never change, so you always get a new one
+(println (list/sort numbers)) ; [1 2 3]
+(println (list/concat [4] numbers)) ; [4 3 1 2]
+(println numbers) ; [3 1 2]
+
+; map changes every item
+(println (list/map (fn [n] (* n 10)) numbers)) ; [30 10 20]
+
+; filter keeps the items that match
+(println (list/filter (fn [n] (> n 1)) numbers)) ; [3 2]
+
+; fold combines all the items into one value
+(println (list/fold + 0 numbers)) ; 6
+
+; each runs a function with every item in the list
+(list/each (fn [n] (println (string/join " " ["Number" n]))) numbers)

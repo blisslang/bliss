@@ -1,0 +1,30 @@
+; Give a function too few arguments and you get a function that wants the rest of the arguments back
+; Currying/partial function application is the default of how all functions are defined and called
+
+; You can think of [add] as [number -> number -> number]
+(def add [a b] (+ a b))
+
+; Supplying only the first argument to [add] gives back a function of [number -> number]
+(let add5 (add 5))
+
+(println (add5 10)) ; 15
+(println (add5 1)) ; 6
+
+; Operators are functions too, so all of this applies to them too
+(let double (* 2))
+
+(println (double 21)) ; 42
+
+; This makes [map] and [filter] really short to write in a lot of cases
+(println (list/map (* 2) [1 2 3])) ; [2 4 6]
+(println (list/filter (!= "") ["a" "" "b"])) ; [a b]
+
+; Functions remember where they were made
+(def greeter [greeting]
+  (fn [name] (println (string/join " " [greeting name]))))
+
+(let say-hello (greeter "Hello"))
+(let say-bye (greeter "Bye"))
+
+(say-hello "Ada") ; Hello Ada
+(say-bye "Ada") ; Bye Ada

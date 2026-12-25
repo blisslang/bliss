@@ -1,0 +1,23 @@
+; [let] gives a name to a value
+; All let bindings are immutable
+
+(let name "Ada")
+(let age 36)
+(let likes-math true)
+(let nickname nil)
+
+(println name)
+(println age)
+
+; Operators come first, and everything goes inside parentheses
+(println (+ age 1)) ; 37
+(println (* 2 (+ 1 2))) ; 6
+(println (% 10 3)) ; 1
+
+; Comparisons give true or false
+(println (> age 18)) ; true
+(println (= name "Bob")) ; false
+(println (!= nickname nil)) ; false
+
+; join turns everything into text
+(println (string/join " " [name "is" age "years old"])) ; Ada is 36 years old

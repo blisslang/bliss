@@ -1,0 +1,34 @@
+; Everything is an expression, so [if] gives back a value, like ternaries in other languages
+
+(let age 20)
+
+(println (if (>= age 18) "adult" "child")) ; adult
+
+; The [else] part is optional
+(if (> age 100)
+  (println "Wow!"))
+
+; Use [do] to run several steps where only one expression is allowed
+(if (>= age 18)
+  (do
+    (println "Welcome!")
+    (println "Come on in")))
+
+; [cond] is used for more than two choices, sort-of like a switch in other languages
+; The order matters, so the first matching case wins, use [else] for the default case
+(def size [n]
+  (cond
+    [(< n 10) "small"]
+    [(< n 100) "medium"]
+    [else "large"]))
+
+(println (size 5)) ; small
+(println (size 50)) ; medium
+(println (size 500)) ; large
+
+; and, or and not
+(def weekend? [day] (or (= day "saturday") (= day "sunday")))
+
+(println (weekend? "sunday")) ; true
+(println (not (weekend? "monday"))) ; true
+(println (and (> age 12) (< age 20))) ; false
