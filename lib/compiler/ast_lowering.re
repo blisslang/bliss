@@ -155,6 +155,44 @@ and lower_cond =
 
   | _ => failwith("Malformed branch in conditional")
 
+and lower_and =
+  fun
+  | [] => failwith("Malformed and")
+
+  | [item] => lower_expr(item)
+
+  // (and lhs rhs)
+  | [pred_item, ...rest] => {
+      let pred = lower_expr(pred_item);
+      let then_ = lower_and(rest);
+      let else_ = Some(Ast.Boolean({ value: false }));
+
+      Ast.If_cond({
+        pred,
+        then_,
+        else_,
+      });
+    }
+
+and lower_or =
+  fun
+  | [] => failwith("Malformed or")
+
+  | [item] => lower_expr(item)
+
+  // (or lhs rhs)
+  | [pred_item, ...rest] => {
+      let pred = lower_expr(pred_item);
+      let then_ = Ast.Boolean({ value: true });
+      let else_ = Some(lower_or(rest));
+
+      Ast.If_cond({
+        pred,
+        then_,
+        else_,
+      });
+    }
+
 and lower_func_call = (callee_item, arg_items) => {
   let callee = lower_expr(callee_item);
   let args = lower_body(arg_items);
@@ -196,6 +234,8 @@ and lower_list = items =>
     // Control flow
     | Expr.Symbol("if") => lower_if_cond(args)
     | Expr.Symbol("cond") => lower_cond(args)
+    | Expr.Symbol("and") => lower_and(args)
+    | Expr.Symbol("or") => lower_or(args)
 
     // Intrinsics
     | Expr.Symbol(name)
