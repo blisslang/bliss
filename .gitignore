@@ -40,3 +40,6 @@ _opam/
 
 # Zipped project archives, etc.
 *.zip
+
+# Example text files, etc.
+*.txt

@@ -82,6 +82,25 @@ and lower_def =
 
   | _ => failwith("Function name must be a symbol")
 
+and lower_pipe =
+  fun
+  | [] => failwith("Malformed pipe")
+
+  // (|> value f g)
+  | [value_item, ...func_items] => {
+      let value = lower_expr(value_item);
+
+      List.fold_left(
+        (arg, func_item) =>
+          Ast.Func_call({
+            callee: lower_expr(func_item),
+            args: [arg],
+          }),
+        value,
+        func_items,
+      );
+    }
+
 and lower_let_binding =
   fun
   | [] => failwith("Malformed let binding")
@@ -227,6 +246,7 @@ and lower_list = items =>
     // Functions
     | Expr.Symbol("fn") => lower_lambda(args)
     | Expr.Symbol("def") => lower_def(args)
+    | Expr.Symbol("|>") => lower_pipe(args)
 
     // Variables
     | Expr.Symbol("let") => lower_let_binding(args)
