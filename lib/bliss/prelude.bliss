@@ -1,22 +1,122 @@
+; Intrinsics have the same name as in here but with an @, e.g. @file/read
+
+; Modules
+
+(mod math
+  (let pi 3.141592653589793)
+
+  (def floor [n] (@math/floor n))
+  (def ceil [n] (@math/ceil n))
+  (def round [n] (@math/round n))
+  (def abs [n] (@math/abs n))
+  (def sqrt [n] (@math/sqrt n))
+  (def pow [base exponent] (@math/pow base exponent))
+  (def min [lhs rhs] (@math/min lhs rhs))
+  (def max [lhs rhs] (@math/max lhs rhs))
+
+  ; Whole number from low to high, including both
+  (def random [low high] (@math/random low high)))
+
+; Missing items are nil, e.g. the first item of an empty list
+(mod list
+  (def length [items] (@list/length items))
+  (def empty? [items] (= items []))
+  (def contains? [item items] (@list/contains? item items))
+
+  (def first [items] (@list/first items))
+  (def last [items] (@list/last items))
+  (def get [index items] (@list/get index items))
+  (def take [count items] (@list/take count items))
+  (def drop [count items] (@list/drop count items))
+
+  (def map [f items] (@list/map f items))
+  (def filter [f items] (@list/filter f items))
+  (def reduce [f start items] (@list/reduce f start items))
+  (def each [f items] (@list/each f items))
+  (def find [f items] (@list/find f items))
+  (def any? [f items] (@list/any? f items))
+  (def all? [f items] (@list/all? f items))
+
+  (def concat [lhs rhs] (@list/concat lhs rhs))
+  (def reverse [items] (@list/reverse items))
+  (def sort [items] (@list/sort items))
+  (def sort-by [f items] (@list/sort-by f items))
+
+  ; Up to but not including end, e.g. (range 1 4) -> [1 2 3]
+  (def range [start end] (@list/range start end)))
+
+(mod string
+  (def length [text] (@string/length text))
+  (def contains? [part text] (@string/contains? part text))
+  (def starts-with? [part text] (@string/starts-with? part text))
+  (def ends-with? [part text] (@string/ends-with? part text))
+
+  (def upper [text] (@string/upper text))
+  (def lower [text] (@string/lower text))
+  (def trim [text] (@string/trim text))
+  (def replace [old new text] (@string/replace old new text))
+
+  (def concat [lhs rhs] (@string/concat lhs rhs))
+  (def split [separator text] (@string/split separator text))
+  (def join [separator items] (@string/join separator items))
+
+  ; nil if the text isn't a number
+  (def to-number [text] (@string/to-number text)))
+
+; Dicts are lists of [key value], e.g. [["name" "Ada"] ["age" 36]]
+(mod dict
+  (def keys [dict] (list/map list/first dict))
+  (def values [dict] (list/map list/last dict))
+  (def has? [key dict] (list/contains? key (keys dict)))
+
+  (def get [key dict]
+    (let entry (list/find (fn [entry] (= (list/first entry) key)) dict))
+    (if (= entry nil) nil (list/last entry)))
+
+  (def set [key value dict]
+    (if (has? key dict)
+      (list/map (fn [entry] (if (= (list/first entry) key) [key value] entry))
+                dict)
+      (list/concat dict [[key value]])))
+
+  (def remove [key dict]
+    (list/filter (fn [entry] (!= (list/first entry) key)) dict)))
+
+(mod fmt
+  (def show [value] (@fmt/show value))
+
+  (def print [value] (@fmt/print (show value)))
+  (def println [value] (@fmt/print (string/concat (show value) "\n"))))
+
+(mod io
+  ; nil when there is nothing more to read
+  (def read-line (@io/read-line)))
+
+(mod file
+  (def read [path] (@file/read path))
+  (def write [path text] (@file/write path text))
+  (def exists? [path] (@file/exists? path)))
+
+; Top-level commonly used builtins
+
 ; Math
 (def + [lhs rhs] (@+ lhs rhs))
 (def - [lhs rhs] (@- lhs rhs))
 (def * [lhs rhs] (@* lhs rhs))
 (def / [lhs rhs] (@/ lhs rhs))
+(def % [lhs rhs] (@% lhs rhs))
 
 ; Booleans
 (def not [value] (if value false true))
 
 ; Comparisons
-(def < [lhs rhs] (@< lhs rhs))
 (def = [lhs rhs] (@= lhs rhs))
+(def != [lhs rhs] (not (= lhs rhs)))
+(def < [lhs rhs] (@< lhs rhs))
 (def > [lhs rhs] (< rhs lhs))
 (def <= [lhs rhs] (not (> lhs rhs)))
 (def >= [lhs rhs] (not (< lhs rhs)))
 
-; Strings
-(def concat [lhs rhs] (@concat lhs rhs))
-(def show [value] (@show value))
-
-; I/O
-(def print [value] (@print (show value)))
+; Formatting
+(let show fmt/show)
+(let println fmt/println)

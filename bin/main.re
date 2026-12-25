@@ -1,22 +1,17 @@
 open Compiler;
 open Types;
 
-let code =
-  {|
-(mod math
- (let add5 (+ 5)))
-
-(def main
- (print "Regular add (10 + 5):")
- (print (show (+ 10 5)))
-
- (print "Curried add5:")
- (print (show math/add5))
- (print (show (math/add5 10))))
-  |}
-  |> String.trim;
-
 let () = {
+  let file =
+    switch (Array.to_list(Sys.argv)) {
+    | [_, file] => file
+
+    | _ => failwith("Usage: bliss <file>")
+    };
+  ();
+
+  let code = In_channel.(with_open_text(file, input_all));
+
   let ast = Pipeline.compile(~debug=true, code);
 
   print_endline("RUNNNING:");

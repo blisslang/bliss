@@ -120,7 +120,7 @@ and eval = env =>
       let args = List.map(eval(env), arg_nodes);
 
       // Skips all bliss calling logic (currying, etc.) by calling directly into the Reason functions
-      Intrinsics.call(name, args);
+      Intrinsics.call(~apply=call, name, args);
     }
 
   // Bindings

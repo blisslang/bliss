@@ -26,8 +26,35 @@ let rec show_value =
     Printf.sprintf("[%s]", String.concat(" ", List.map(show_value, items)))
   | Boolean(bool) => string_of_bool(bool)
   | String(string) => string
-  | Number(number) => Printf.sprintf("%.15g", number)
+  | Number(number) => Printf.sprintf("%.15g", number +. 0.)
   | Unit => "nil";
+
+let rec equal_value = (lhs, rhs) =>
+  switch (lhs, rhs) {
+  | (List(lhs), List(rhs)) => List.equal(equal_value, lhs, rhs)
+  | (Boolean(lhs), Boolean(rhs)) => Bool.equal(lhs, rhs)
+  | (String(lhs), String(rhs)) => String.equal(lhs, rhs)
+  | (Number(lhs), Number(rhs)) => Float.equal(lhs, rhs)
+  | (Unit, Unit) => true
+
+  // Functions are never equal, not even to themselves
+  | _ => false
+  };
+
+let compare_value = (lhs, rhs) =>
+  switch (lhs, rhs) {
+  | (Number(lhs), Number(rhs)) => Float.compare(lhs, rhs)
+  | (String(lhs), String(rhs)) => String.compare(lhs, rhs)
+
+  | _ =>
+    failwith(
+      Printf.sprintf(
+        "Can't compare %s with %s",
+        show_value(lhs),
+        show_value(rhs),
+      ),
+    )
+  };
 
 let rec show_env = env =>
   switch (env.parent) {
