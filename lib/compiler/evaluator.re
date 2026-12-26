@@ -98,6 +98,12 @@ and pattern_matches = env =>
 
   | (Ast.P_head_tail(_), _) => false
 
+  | (Ast.P_let_binding({ name, pattern }), value) => {
+      define(env, name, value);
+
+      pattern_matches(env, (pattern, value));
+    }
+
   | (Ast.P_where({ pattern, pred: pred_node }), value) =>
     if (pattern_matches(env, (pattern, value))) {
       let pred = eval(env, pred_node);

@@ -182,11 +182,10 @@ and lower_list_pattern =
   | [] => Ast.P_literal({ value: Ast.List_literal({ value: [] }) })
 
   // [... & rest]
-  | [Expr.Symbol("&"), Expr.Symbol(_) as rest_item] =>
-    lower_pattern(rest_item)
+  | [Expr.Symbol("&"), rest_item] => lower_pattern(rest_item)
 
   | [Expr.Symbol("&"), ..._] =>
-    failwith("Expected exactly one named value after & in pattern")
+    failwith("Expected exactly one pattern after & in pattern")
 
   // [head ...]
   | [head_item, ...tail_items] => {
@@ -204,6 +203,16 @@ and lower_pattern =
   // _
   | Expr.Symbol(symbol) when String.equal(symbol, Constants.wildcard) => Ast.P_wildcard
 
+  // (let name pattern)
+  | Expr.List([Expr.Symbol("let"), Expr.Symbol(name), pattern_item]) => {
+      let pattern = lower_pattern(pattern_item);
+
+      Ast.P_let_binding({
+        name,
+        pattern,
+      });
+    }
+
   // (where pattern (...))
   | Expr.List([Expr.Symbol("where"), pattern_item, pred_item]) => {
       let pattern = lower_pattern(pattern_item);
@@ -216,7 +225,9 @@ and lower_pattern =
     }
 
   | Expr.List(_) =>
-    failwith("Only (where pattern predicate) is allowed in pattern")
+    failwith(
+      "Only (let name pattern) and (where pattern predicate) are allowed in pattern",
+    )
 
   // [...]
   | Expr.Value_list(items) => lower_list_pattern(items)

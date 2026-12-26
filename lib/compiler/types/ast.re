@@ -57,6 +57,11 @@ and pattern =
       head: pattern,
       tail: pattern,
     })
+  // (let name pattern)
+  | P_let_binding({
+      name: string,
+      pattern,
+    })
   // (where pattern pred)
   | P_where({
       pattern,
