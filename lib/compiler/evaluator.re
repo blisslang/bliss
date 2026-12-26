@@ -193,7 +193,7 @@ and eval = env =>
 
       define(env, name, value);
 
-      Value.Unit;
+      value;
     }
 
   // Control flow
