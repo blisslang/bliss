@@ -47,7 +47,7 @@
   (def sort [items] (@list/sort items))
   (def sort-by [fun items] (@list/sort-by fun items))
 
-  ; Up to but not including end, e.g. (range 1 4) -> [1 2 3]
+  ; Up to but not including end, e.g. (from-range 1 4) -> [1 2 3]
   (def from-range [start end] (@list/from-range start end)))
 
 (mod string
