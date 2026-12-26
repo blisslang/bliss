@@ -153,16 +153,18 @@ and lower_cond =
   | [] => failwith("Malformed conditional")
 
   // [else ...]
-  | [Expr.Value_list([Expr.Symbol("else"), else_item])] =>
-    lower_expr(else_item)
+  | [Expr.Value_list([Expr.Symbol("else"), ...body_items])]
+      when !List.is_empty(body_items) =>
+    lower_do_block(body_items)
 
   | [Expr.Value_list([Expr.Symbol("else"), _]), ..._] =>
     failwith("Else must be the last branch in conditional")
 
   // [(...) then]
-  | [Expr.Value_list([pred_item, then_item]), ...rest] => {
+  | [Expr.Value_list([pred_item, ...body_items]), ...rest]
+      when !List.is_empty(body_items) => {
       let pred = lower_expr(pred_item);
-      let then_ = lower_expr(then_item);
+      let then_ = lower_do_block(body_items);
       let else_ = List.is_empty(rest) ? None : Some(lower_cond(rest));
 
       Ast.If_cond({

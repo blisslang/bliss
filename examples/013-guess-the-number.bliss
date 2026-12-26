@@ -11,17 +11,15 @@
 (def check [guess secret tries]
   (cond
     [(= guess nil)
-     (do
-       (println "Not a valid number")
-       (ask secret tries))]
+     (println "Not a valid number")
+     (ask secret tries)]
 
     [(= guess secret)
      (println (string/join " " ["Correct! You got it in" tries "tries."]))]
 
     [else
-     (do
-       (println (if (< guess secret) "Too low" "Too high"))
-       (ask secret (+ tries 1)))]))
+     (println (if (< guess secret) "Too low" "Too high"))
+     (ask secret (+ tries 1))]))
 
 (def main
   (let secret (math/random 1 100))
