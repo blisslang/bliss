@@ -5,7 +5,9 @@
 (println (dict/get "name" ada)) ; Ada
 (println (dict/get "email" ada)) ; nil
 (println (dict/has? "age" ada)) ; true
+
 (println (dict/keys ada)) ; [name age]
+(println (dict/values ada)) ; [Ada 36]
 
 (println (dict/empty? ada)) ; false
 (println (dict/not-empty? ada)) ; true
