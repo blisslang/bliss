@@ -51,6 +51,13 @@ let rec apply = arg =>
 
   | _ => failwith("Too many arguments passed to function")
 
+// Nothing is left to do after the last arg, so a function can end with calling itself without growing the stack
+and apply_args = callee =>
+  fun
+  | [] => callee
+  | [arg] => apply(arg, callee)
+  | [arg, ...rest] => apply_args(apply(arg, callee), rest)
+
 and call = args =>
   fun
   // Functions with no params, e.g. main -> executes directly
@@ -62,8 +69,7 @@ and call = args =>
     }
 
   // Functions with params -> applies each arg to the function like an arrow, e.g. int -> int -> bool
-  | Value.Lambda(_) as callee =>
-    List.fold_left(Fun.flip(apply), callee, args)
+  | Value.Lambda(_) as callee => apply_args(callee, args)
 
   | _ => failwith("Only functions can be called")
 
@@ -116,8 +122,17 @@ and eval_match = (env, value) =>
       };
     }
 
-and eval_body = (env, body) =>
-  List.fold_left((_, node) => eval(env, node), Value.Unit, body)
+and eval_body = env =>
+  fun
+  | [] => Value.Unit
+
+  | [node] => eval(env, node)
+
+  | [node, ...rest] => {
+      eval(env, node) |> ignore;
+
+      eval_body(env, rest);
+    }
 
 and eval = env =>
   fun
