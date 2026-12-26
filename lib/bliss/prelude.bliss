@@ -72,6 +72,11 @@
 
 ; Dicts are lists of [key value], e.g. [["name" "Ada"] ["age" 36]]
 (mod dict
+  ; Helpers for getting out the key/value from a dict entry
+  ; Without having to know that dicts are just lists of [key value] pairs
+  (def key [entry] (list/first entry))
+  (def value [entry] (list/last entry))
+
   (def keys [dict] (list/map list/first dict))
   (def values [dict] (list/map list/last dict))
   (def has? [key dict] (list/contains? key (keys dict)))
@@ -79,17 +84,17 @@
   (def not-empty? [dict] (list/not-empty? dict))
 
   (def get [key dict]
-    (let entry (list/find (fn [entry] (= (list/first entry) key)) dict))
-    (if (= entry nil) nil (list/last entry)))
+    (let entry (list/find (fn [entry] (= (dict/key entry) key)) dict))
+    (if (= entry nil) nil (dict/value entry)))
 
   (def set [key value dict]
     (if (has? key dict)
-      (list/map (fn [entry] (if (= (list/first entry) key) [key value] entry))
+      (list/map (fn [entry] (if (= (dict/key entry) key) [key value] entry))
                 dict)
       (list/concat dict [[key value]])))
 
   (def remove [key dict]
-    (list/filter (fn [entry] (!= (list/first entry) key)) dict)))
+    (list/filter (fn [entry] (!= (dict/key entry) key)) dict)))
 
 (mod fmt
   (def show [value] (@fmt/show value))
