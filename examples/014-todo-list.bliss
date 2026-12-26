@@ -6,6 +6,7 @@
   (if (file/exists? path)
     (|> (file/read path)
         (string/split "\n")
+        (list/map string/trim)
         (list/filter string/not-empty?))
     []))
 
