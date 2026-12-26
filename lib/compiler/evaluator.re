@@ -11,13 +11,15 @@ let new_scope = (name, parent) =>
     parent,
   };
 
-let define = (env, name, value) => {
-  Hashtbl.replace(Value.(env.vars), name, value);
+let define = (env, name, value) =>
+  // _ is never defined so it can be used multiple times in a scope and never used as a value
+  if (!String.equal(name, Constants.wildcard)) {
+    Hashtbl.replace(Value.(env.vars), name, value);
 
-  if (debug^) {
-    print_endline(Value.show_env(env));
+    if (debug^) {
+      print_endline(Value.show_env(env));
+    };
   };
-};
 
 let rec lookup = (env, name) =>
   switch (Value.(Hashtbl.find_opt(env.vars, name), env.parent)) {

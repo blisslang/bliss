@@ -7,5 +7,5 @@ let module_separator = "/";
 // Marks calls that run directly in Reason, e.g. @print
 let intrinsic_prefix = "@";
 
-// Wildcard name in match patterns, e.g. [_ other]
-let pattern_wildcard = "_";
+// Wildcard used in match patterns and to ignore the value of a variable
+let wildcard = "_";

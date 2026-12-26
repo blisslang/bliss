@@ -202,7 +202,7 @@ and lower_list_pattern =
 and lower_pattern =
   fun
   // _
-  | Expr.Symbol(symbol) when String.equal(symbol, Constants.pattern_wildcard) => Ast.P_wildcard
+  | Expr.Symbol(symbol) when String.equal(symbol, Constants.wildcard) => Ast.P_wildcard
 
   // (where pattern (...))
   | Expr.List([Expr.Symbol("where"), pattern_item, pred_item]) => {
