@@ -157,7 +157,7 @@ and lower_cond =
       when !List.is_empty(body_items) =>
     lower_do_block(body_items)
 
-  | [Expr.Value_list([Expr.Symbol("else"), _]), ..._] =>
+  | [Expr.Value_list([Expr.Symbol("else"), ..._]), _, ..._] =>
     failwith("Else must be the last branch in conditional")
 
   // [(...) then]
@@ -175,6 +175,88 @@ and lower_cond =
     }
 
   | _ => failwith("Malformed branch in conditional")
+
+and lower_list_pattern =
+  fun
+  // []
+  | [] => Ast.P_literal({ value: Ast.List_literal({ value: [] }) })
+
+  // [... & rest]
+  | [Expr.Symbol("&"), Expr.Symbol(_) as rest_item] =>
+    lower_pattern(rest_item)
+
+  | [Expr.Symbol("&"), ..._] =>
+    failwith("Expected exactly one named value after & in pattern")
+
+  // [head ...]
+  | [head_item, ...tail_items] => {
+      let head = lower_pattern(head_item);
+      let tail = lower_list_pattern(tail_items);
+
+      Ast.P_head_tail({
+        head,
+        tail,
+      });
+    }
+
+and lower_pattern =
+  fun
+  // _
+  | Expr.Symbol(symbol) when String.equal(symbol, Constants.pattern_wildcard) => Ast.P_wildcard
+
+  // (where pattern (...))
+  | Expr.List([Expr.Symbol("where"), pattern_item, pred_item]) => {
+      let pattern = lower_pattern(pattern_item);
+      let pred = lower_expr(pred_item);
+
+      Ast.P_where({
+        pattern,
+        pred,
+      });
+    }
+
+  | Expr.List(_) =>
+    failwith("Only (where pattern predicate) is allowed in pattern")
+
+  // [...]
+  | Expr.Value_list(items) => lower_list_pattern(items)
+
+  | (Expr.String(_) | Expr.Number(_) | Expr.Symbol("true" | "false" | "nil")) as value_item => {
+      let value = lower_expr(value_item);
+
+      Ast.P_literal({ value: value });
+    }
+
+  // name
+  | Expr.Symbol(name) => Ast.P_named_value({ name: name })
+
+and lower_match_cond_branch =
+  fun
+  // [pattern ...]
+  | Expr.Value_list([pattern_item, ...body_items])
+      when !List.is_empty(body_items) => {
+      let pattern = lower_pattern(pattern_item);
+      let body = lower_do_block(body_items);
+
+      (pattern, body);
+    }
+
+  | _ => failwith("Malformed branch in match")
+
+and lower_match_cond =
+  fun
+  | [] => failwith("Malformed match conditional")
+
+  // (match value [pattern ...] ...)
+  | [value_item, ...branch_items] => {
+      let value = lower_expr(value_item);
+      let branches = List.map(lower_match_cond_branch, branch_items);
+
+      Ast.Match_cond({
+        value,
+        branches,
+      });
+    }
 
 and lower_and =
   fun
@@ -256,6 +338,7 @@ and lower_list = items =>
     // Control flow
     | Expr.Symbol("if") => lower_if_cond(args)
     | Expr.Symbol("cond") => lower_cond(args)
+    | Expr.Symbol("match") => lower_match_cond(args)
     | Expr.Symbol("and") => lower_and(args)
     | Expr.Symbol("or") => lower_or(args)
 

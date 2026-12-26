@@ -67,6 +67,55 @@ and call = args =>
 
   | _ => failwith("Only functions can be called")
 
+// Checks if a value fits a pattern and defines the names in it along the way
+and pattern_matches = env =>
+  fun
+  | (Ast.P_wildcard, _) => true
+
+  | (Ast.P_named_value({ name }), value) => {
+      define(env, name, value);
+
+      true;
+    }
+
+  | (Ast.P_literal({ value: literal_node }), value) => {
+      let literal = eval(env, literal_node);
+
+      Value.equal_value(literal, value);
+    }
+
+  | (Ast.P_head_tail({ head, tail }), Value.List([item, ...items])) =>
+    pattern_matches(env, (head, item))
+    && pattern_matches(env, (tail, Value.List(items)))
+
+  | (Ast.P_head_tail(_), _) => false
+
+  | (Ast.P_where({ pattern, pred: pred_node }), value) =>
+    if (pattern_matches(env, (pattern, value))) {
+      let pred = eval(env, pred_node);
+
+      switch (pred) {
+      | Value.Boolean(bool) => bool
+      | _ => failwith("Condition in where must be a boolean")
+      };
+    } else {
+      false;
+    }
+
+and eval_match = (env, value) =>
+  fun
+  | [] => Value.Unit
+
+  | [(pattern, body_node), ...rest] => {
+      let scope = new_scope("match", Some(env));
+
+      if (pattern_matches(scope, (pattern, value))) {
+        eval(scope, body_node);
+      } else {
+        eval_match(env, value, rest);
+      };
+    }
+
 and eval_body = (env, body) =>
   List.fold_left((_, node) => eval(env, node), Value.Unit, body)
 
@@ -143,6 +192,12 @@ and eval = env =>
 
       | _ => failwith("Predicate in if conditional must be a boolean")
       };
+    }
+
+  | Ast.Match_cond({ value: value_node, branches }) => {
+      let value = eval(env, value_node);
+
+      eval_match(env, value, branches);
     }
 
   // Variables

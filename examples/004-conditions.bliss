@@ -26,6 +26,24 @@
 (println (size 50)) ; medium
 (println (size 500)) ; large
 
+; [match] picks a branch by what a value looks like, and gives names to the parts inside it
+; The first match wins, use [&] for the rest of a list, [where] for a post-condition and [_] for wildcards
+(def robot [command]
+  (match command
+    ["stop" "Standing still"]
+    [["go" direction] (string/concat "Going " direction)]
+    [["say" & words] (string/join " " words)]
+    [(where ["wait" seconds] (> seconds 60)) "Too long"]
+    [["wait" _] "Waiting"]
+    [_ "Unrecognized command"]))
+
+(println (robot "stop")) ; Standing still
+(println (robot ["go" "north"])) ; Going north
+(println (robot ["say" "hello" "there"])) ; hello there
+(println (robot ["wait" 90])) ; Too long
+(println (robot ["wait" 5])) ; Waiting
+(println (robot ["dance"])) ; Unrecognized command
+
 ; and, or and not
 (def weekend? [day] (or (= day "saturday") (= day "sunday")))
 

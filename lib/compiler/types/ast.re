@@ -31,6 +31,10 @@ type node =
       then_: node,
       else_: option(node),
     })
+  | Match_cond({
+      value: node,
+      branches: list((pattern, node)),
+    })
   // Variables
   | Variable({name: string})
   // Data structures
@@ -39,4 +43,22 @@ type node =
   | String({value: string})
   | Number({value: float})
   | Boolean({value: bool})
-  | Unit;
+  | Unit
+
+and pattern =
+  // _
+  | P_wildcard
+  // name
+  | P_named_value({name: string})
+  // "add", 5, true, nil and []
+  | P_literal({value: node})
+  // [head & tail]
+  | P_head_tail({
+      head: pattern,
+      tail: pattern,
+    })
+  // (where pattern pred)
+  | P_where({
+      pattern,
+      pred: node,
+    });
