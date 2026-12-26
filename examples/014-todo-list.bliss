@@ -46,9 +46,8 @@
 
   (cond
     [(= command "list")
-     (do
-       (show-tasks tasks)
-       (ask tasks))]
+     (show-tasks tasks)
+     (ask tasks)]
 
     [(and (= command "add") (string/not-empty? text))
      (update (list/concat tasks [text]))]
