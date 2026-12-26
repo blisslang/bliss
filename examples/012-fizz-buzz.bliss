@@ -11,4 +11,4 @@
     [else n]))
 
 (def main
-  (list/each (fn [n] (println (fizz-buzz n))) (list/range 1 16)))
+  (list/each (fn [n] (println (fizz-buzz n))) (list/from-range 1 16)))

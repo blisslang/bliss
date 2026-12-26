@@ -22,5 +22,5 @@
     n
     (+ (fib (- n 1)) (fib (- n 2)))))
 
-; Often you dont need to use recursion, [range] and [map] do the job
-(println (list/map fib (list/range 0 10))) ; [0 1 1 2 3 5 8 13 21 34]
+; Often you dont need to use recursion, [from-range] and [map] do the job
+(println (list/map fib (list/from-range 0 10))) ; [0 1 1 2 3 5 8 13 21 34]

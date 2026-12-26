@@ -120,7 +120,7 @@ let call = (~apply, name, args) => {
            )
         |> List.map(snd),
       )
-    | ("@list/range", [Number(start), Number(end_)]) =>
+    | ("@list/from-range", [Number(start), Number(end_)]) =>
       List(
         List.init(Int.max(0, Float.(to_int(ceil(end_ - start)))), index =>
           Number(Float.(start + of_int(index)))
