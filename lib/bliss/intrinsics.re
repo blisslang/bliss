@@ -9,6 +9,8 @@ let or_nil = Option.get_or(~default=Value.Unit);
 let chars = text => Utf8_string.(of_string_exn(text) |> to_list);
 let char_to_string = char => Utf8_string.(of_list([char]) |> to_string);
 
+let idx_value = idx => Value.Number(Float.of_int(idx));
+
 // The apply function calls a bliss function, e.g. the one passed to list/map
 let call = (~apply, name, args) => {
   let is_true = (func, item) =>
@@ -73,6 +75,32 @@ let call = (~apply, name, args) => {
       )
     | ("@list/each", [func, List(items)]) =>
       List.iter(item => func |> apply([item]) |> ignore, items);
+      Unit;
+    | ("@list/map-indexed", [func, List(items)]) =>
+      List(
+        List.mapi(
+          (idx, item) => func |> apply([idx_value(idx), item]),
+          items,
+        ),
+      )
+    | ("@list/filter-indexed", [func, List(items)]) =>
+      List(
+        List.filteri(
+          (idx, item) => is_true(func |> apply([idx_value(idx)]), item),
+          items,
+        ),
+      )
+    | ("@list/fold-indexed", [func, start, List(items)]) =>
+      List.foldi(
+        (acc, idx, item) => func |> apply([idx_value(idx), acc, item]),
+        start,
+        items,
+      )
+    | ("@list/each-indexed", [func, List(items)]) =>
+      List.iteri(
+        (idx, item) => func |> apply([idx_value(idx), item]) |> ignore,
+        items,
+      );
       Unit;
     | ("@list/find", [func, List(items)]) =>
       List.find_opt(is_true(func), items) |> or_nil
