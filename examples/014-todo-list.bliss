@@ -14,16 +14,15 @@
       (string/join "\n")
       (file/write path)))
 
-(def show-task [number tasks]
-  (println (string/join ". " [number (list/get (- number 1) tasks)])))
+(def show-task [number task]
+  (println (string/join ". " [number task])))
 
 (def show-tasks [tasks]
   (println "Tasks:")
-  (list/each (fn [number] (show-task number tasks))
-             (list/range 1 (+ (list/length tasks) 1))))
+  (list/each-indexed (fn [idx task] (show-task (+ idx 1) task)) tasks))
 
 (def remove [number tasks]
-  (list/concat (list/take (- number 1) tasks) (list/drop number tasks)))
+  (list/filter-indexed (fn [idx _] (!= (+ idx 1) number)) tasks))
 
 (def update [tasks]
   (save tasks)
@@ -39,26 +38,24 @@
     (run (string/split " " line) tasks)))
 
 ; e.g. ["add" "buy" "milk"]
-(def run [words tasks]
-  (let command (list/first words))
-  (let text (|> (list/drop 1 words) (string/join " ")))
-  (let number (string/to-number text))
-
-  (cond
-    [(= command "list")
+(def run [command tasks]
+  (match command
+    [["list"]
      (show-tasks tasks)
      (ask tasks)]
 
-    [(and (= command "add") (string/not-empty? text))
+    [(where ["add" & words]
+            (string/not-empty? (let text (string/trim (string/join " " words)))))
      (update (list/concat tasks [text]))]
 
-    [(and (= command "done") (!= number nil))
+    [(where ["done" text] (and (!= (let number (string/to-number text)) nil)
+                               (> number 0)
+                               (<= number (list/length tasks))))
      (update (remove number tasks))]
 
-    [else
-     (do
-       (println "Commands: list, add <task>, done <number>, quit, q")
-       (ask tasks))]))
+    [_
+     (println "Commands: list, add <task>, done <number>, quit, q")
+     (ask tasks)]))
 
 (def main
   (let tasks (load))
