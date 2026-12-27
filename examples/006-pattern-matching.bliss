@@ -26,3 +26,17 @@
    (println name) ; Ada
    (println age) ; 36
    (println others)]) ; [[Bob 25] [Eve 51]]
+
+; Patterns also work in [let] and in function parameters, to take a value apart directly
+; There are no other branches to try here, so it's an error if the value doesn't match
+(let [width height] [1920 1080])
+(println width) ; 1920
+
+(let [winner & losers] ["Ada" "Bob" "Eve"])
+(println losers) ; [Bob Eve]
+
+(def greet [[name age]]
+  (string/join " " [name "is" age]))
+
+(println (greet ["Ada" 36])) ; Ada is 36
+(println (list/map (fn [[_ age]] age) [["Ada" 36] ["Bob" 25]])) ; [36 25]
