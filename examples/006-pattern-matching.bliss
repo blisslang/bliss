@@ -1,6 +1,5 @@
 ; [match] picks a branch by what a value looks like, and gives names to the parts inside it
 ; Use pattern matching when you want to compare the shape of something, not only the value
-
 ;   - [&] for the rest of a list
 ;   - [where] for a post condition
 ;   - [_] for wildcards
