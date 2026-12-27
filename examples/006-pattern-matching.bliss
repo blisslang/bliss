@@ -1,8 +1,5 @@
 ; [match] picks a branch by what a value looks like, and gives names to the parts inside it
 ; Use pattern matching when you want to compare the shape of something, not only the value
-;   - [&] for the rest of a list
-;   - [where] for a post condition
-;   - [_] for wildcards
 
 ; The branches are always ran sequentially from top to bottom, so the order they are defined matters
 ; Only the first matching branch gets executed, branches do not falltrough
@@ -10,9 +7,9 @@
   (match command
     ["stop" "Standing still"]
     [["go" direction] (string/concat "Going " direction)]
-    [["say" & words] (string/join " " words)]
-    [(where ["wait" seconds] (> seconds 60)) "Too long"]
-    [["wait" _] "Waiting"]
+    [["say" & words] (string/join " " words)]; [&] for the rest of a list
+    [(where ["wait" seconds] (> seconds 60)) "Too long"]; [where] for a post condition
+    [["wait" _] "Waiting"]; [_] for wildcards
     [_ "Unrecognized command"]))
 
 (println (robot "stop")) ; Standing still
