@@ -136,4 +136,4 @@
 (let println fmt/println)
 
 ; Control flow
-(def error [message] (@error message))
+(def panic [message] (@panic message))

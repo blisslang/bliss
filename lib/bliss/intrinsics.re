@@ -182,7 +182,7 @@ let call = (~apply, name, args) => {
     | ("@file/exists?", [String(path)]) => Boolean(Sys.file_exists(path))
 
     // Control flow
-    | ("@error", [String(message)]) => failwith(message)
+    | ("@panic", [String(message)]) => failwith(message)
 
     | _ =>
       failwith(
