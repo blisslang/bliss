@@ -23,7 +23,7 @@ let rec lower_import_member =
 
   | _ => failwith("Imported members must be symbols")
 
-and lower_import =
+and lower_import = loc =>
   fun
   | [] => failwith("Malformed import")
 
@@ -31,61 +31,84 @@ and lower_import =
   | [Expr.Symbol(path, _)] => {
       let name = Filename.basename(path);
 
-      Ast.Import({
-        path,
-        members: Ast.I_module({ name: name }),
-      });
+      Ast.{
+        kind:
+          Ast.Import({
+            path,
+            members: Ast.I_module({ name: name }),
+          }),
+        loc,
+      };
     }
 
   // (import path/module *)
   | [Expr.Symbol(path, _), Expr.Symbol(s, _)]
       when String.equal(s, Constants.import_all_wildcard) =>
-    Ast.Import({
-      path,
-      members: Ast.I_all,
-    })
+    Ast.{
+      kind:
+        Ast.Import({
+          path,
+          members: Ast.I_all,
+        }),
+      loc,
+    }
 
   // (import path/module name)
   | [Expr.Symbol(path, _), Expr.Symbol(name, _)] =>
-    Ast.Import({
-      path,
-      members: Ast.I_module({ name: name }),
-    })
+    Ast.{
+      kind:
+        Ast.Import({
+          path,
+          members: Ast.I_module({ name: name }),
+        }),
+      loc,
+    }
 
   // (import path/module [member1 member2 ...])
   | [Expr.Symbol(path, _), Expr.Value_list(member_items, _)] => {
       let members = List.map(lower_import_member, member_items);
 
-      Ast.Import({
-        path,
-        members: Ast.I_selected({ members: members }),
-      });
+      Ast.{
+        kind:
+          Ast.Import({
+            path,
+            members: Ast.I_selected({ members: members }),
+          }),
+        loc,
+      };
     }
 
   | _ => failwith("Wrong number of args for import")
 
-and lower_module_def =
+and lower_module_def = loc =>
   fun
   // (mod name ...)
   | [Expr.Symbol(name, _), ...body_items] => {
       let body = lower_body(body_items);
 
-      Ast.Module_def({
-        name,
-        body,
-      });
+      Ast.{
+        kind:
+          Ast.Module_def({
+            name,
+            body,
+          }),
+        loc,
+      };
     }
 
   | _ => failwith("Malformed module definition")
 
-and lower_do_block = body_items => {
+and lower_do_block = (loc, body_items) => {
   // (do ...)
   let body = lower_body(body_items);
 
-  Ast.Do_block({ body: body });
+  Ast.{
+    kind: Ast.Do_block({ body: body }),
+    loc,
+  };
 }
 
-and lower_lambda =
+and lower_lambda = loc =>
   fun
   | [] => failwith("Malformed lambda function")
 
@@ -94,15 +117,19 @@ and lower_lambda =
       let params = List.map(lower_pattern, param_items);
       let body = lower_body(body_items);
 
-      Ast.Lambda({
-        params,
-        body,
-      });
+      Ast.{
+        kind:
+          Ast.Lambda({
+            params,
+            body,
+          }),
+        loc,
+      };
     }
 
   | _ => failwith("Wrong number of args for lambda function")
 
-and lower_def =
+and lower_def = loc =>
   fun
   | []
   | [Expr.Symbol(_, _)] => failwith("Malformed function definition")
@@ -110,22 +137,31 @@ and lower_def =
   // (def name [...] (...))
   | [Expr.Symbol(name, _), Expr.Value_list(_) as param_item, ...body_items]
       when !List.is_empty(body_items) => {
-      let value = lower_lambda([param_item, ...body_items]);
+      let value = lower_lambda(loc, [param_item, ...body_items]);
 
-      Ast.Let_binding({
-        pattern: Ast.P_named_value({ name: name }),
-        value,
-      });
+      Ast.{
+        kind:
+          Ast.Let_binding({
+            pattern: Ast.P_named_value({ name: name }),
+            value,
+          }),
+        loc,
+      };
     }
 
   // (def name (...))
-  | [Expr.Symbol(name, loc), ...body_items] => {
-      let value = lower_lambda([Expr.Value_list([], loc), ...body_items]);
+  | [Expr.Symbol(name, _), ...body_items] => {
+      let value =
+        lower_lambda(loc, [Expr.Value_list([], loc), ...body_items]);
 
-      Ast.Let_binding({
-        pattern: Ast.P_named_value({ name: name }),
-        value,
-      });
+      Ast.{
+        kind:
+          Ast.Let_binding({
+            pattern: Ast.P_named_value({ name: name }),
+            value,
+          }),
+        loc,
+      };
     }
 
   | _ => failwith("Function name must be a symbol")
@@ -139,17 +175,24 @@ and lower_pipe =
       let value = lower_expr(value_item);
 
       List.fold_left(
-        (arg, func_item) =>
-          Ast.Func_call({
-            callee: lower_expr(func_item),
-            args: [arg],
-          }),
+        (arg, func_item) => {
+          let callee = lower_expr(func_item);
+
+          Ast.{
+            kind:
+              Ast.Func_call({
+                callee,
+                args: [arg],
+              }),
+            loc: callee.loc,
+          };
+        },
         value,
         func_items,
       );
     }
 
-and lower_let_binding =
+and lower_let_binding = loc =>
   fun
   | [] => failwith("Malformed let binding")
 
@@ -158,15 +201,19 @@ and lower_let_binding =
       let pattern = lower_pattern(pattern_item);
       let value = lower_expr(value_item);
 
-      Ast.Let_binding({
-        pattern,
-        value,
-      });
+      Ast.{
+        kind:
+          Ast.Let_binding({
+            pattern,
+            value,
+          }),
+        loc,
+      };
     }
 
   | _ => failwith("Wrong number of args for let binding")
 
-and lower_if_cond =
+and lower_if_cond = loc =>
   fun
   | [] => failwith("Malformed if conditional")
 
@@ -175,11 +222,15 @@ and lower_if_cond =
       let pred = lower_expr(pred_item);
       let then_ = lower_expr(then_item);
 
-      Ast.If_cond({
-        pred,
-        then_,
-        else_: None,
-      });
+      Ast.{
+        kind:
+          Ast.If_cond({
+            pred,
+            then_,
+            else_: None,
+          }),
+        loc,
+      };
     }
 
   // (if (...) then else)
@@ -188,11 +239,15 @@ and lower_if_cond =
       let then_ = lower_expr(then_item);
       let else_ = lower_expr(else_item);
 
-      Ast.If_cond({
-        pred,
-        then_,
-        else_: Some(else_),
-      });
+      Ast.{
+        kind:
+          Ast.If_cond({
+            pred,
+            then_,
+            else_: Some(else_),
+          }),
+        loc,
+      };
     }
 
   | _ => failwith("Wrong number of args for if conditional")
@@ -202,33 +257,44 @@ and lower_cond =
   | [] => failwith("Malformed conditional")
 
   // [else ...]
-  | [Expr.Value_list([Expr.Symbol("else", _), ...body_items], _)]
+  | [Expr.Value_list([Expr.Symbol("else", _), ...body_items], branch_loc)]
       when !List.is_empty(body_items) =>
-    lower_do_block(body_items)
+    lower_do_block(branch_loc, body_items)
 
   | [Expr.Value_list([Expr.Symbol("else", _), ..._], _), _, ..._] =>
     failwith("Else must be the last branch in conditional")
 
   // [(...) then]
-  | [Expr.Value_list([pred_item, ...body_items], _), ...rest]
+  | [Expr.Value_list([pred_item, ...body_items], branch_loc), ...rest]
       when !List.is_empty(body_items) => {
       let pred = lower_expr(pred_item);
-      let then_ = lower_do_block(body_items);
+      let then_ = lower_do_block(branch_loc, body_items);
       let else_ = List.is_empty(rest) ? None : Some(lower_cond(rest));
 
-      Ast.If_cond({
-        pred,
-        then_,
-        else_,
-      });
+      Ast.{
+        kind:
+          Ast.If_cond({
+            pred,
+            then_,
+            else_,
+          }),
+        loc: branch_loc,
+      };
     }
 
   | _ => failwith("Malformed branch in conditional")
 
-and lower_list_pattern =
+and lower_list_pattern = loc =>
   fun
   // []
-  | [] => Ast.P_literal({ value: Ast.List_literal({ value: [] }) })
+  | [] =>
+    Ast.P_literal({
+      value:
+        Ast.{
+          kind: Ast.List_literal({ value: [] }),
+          loc,
+        },
+    })
 
   // [... & rest]
   | [Expr.Symbol("&", _), rest_item] => lower_pattern(rest_item)
@@ -239,7 +305,7 @@ and lower_list_pattern =
   // [head ...]
   | [head_item, ...tail_items] => {
       let head = lower_pattern(head_item);
-      let tail = lower_list_pattern(tail_items);
+      let tail = lower_list_pattern(loc, tail_items);
 
       Ast.P_head_tail({
         head,
@@ -282,7 +348,7 @@ and lower_pattern =
     )
 
   // [...]
-  | Expr.Value_list(items, _) => lower_list_pattern(items)
+  | Expr.Value_list(items, list_loc) => lower_list_pattern(list_loc, items)
 
   | (
       Expr.String(_, _) | Expr.Number(_, _) |
@@ -299,17 +365,17 @@ and lower_pattern =
 and lower_match_cond_branch =
   fun
   // [pattern ...]
-  | Expr.Value_list([pattern_item, ...body_items], _)
+  | Expr.Value_list([pattern_item, ...body_items], branch_loc)
       when !List.is_empty(body_items) => {
       let pattern = lower_pattern(pattern_item);
-      let body = lower_do_block(body_items);
+      let body = lower_do_block(branch_loc, body_items);
 
       (pattern, body);
     }
 
   | _ => failwith("Malformed branch in match")
 
-and lower_match_cond =
+and lower_match_cond = loc =>
   fun
   | [] => failwith("Malformed match conditional")
 
@@ -318,13 +384,17 @@ and lower_match_cond =
       let value = lower_expr(value_item);
       let branches = List.map(lower_match_cond_branch, branch_items);
 
-      Ast.Match_cond({
-        value,
-        branches,
-      });
+      Ast.{
+        kind:
+          Ast.Match_cond({
+            value,
+            branches,
+          }),
+        loc,
+      };
     }
 
-and lower_and =
+and lower_and = loc =>
   fun
   | [] => failwith("Malformed and")
 
@@ -333,17 +403,27 @@ and lower_and =
   // (and lhs rhs)
   | [pred_item, ...rest] => {
       let pred = lower_expr(pred_item);
-      let then_ = lower_and(rest);
-      let else_ = Some(Ast.Boolean({ value: false }));
+      let then_ = lower_and(loc, rest);
+      let else_ =
+        Some(
+          Ast.{
+            kind: Ast.Boolean({ value: false }),
+            loc,
+          },
+        );
 
-      Ast.If_cond({
-        pred,
-        then_,
-        else_,
-      });
+      Ast.{
+        kind:
+          Ast.If_cond({
+            pred,
+            then_,
+            else_,
+          }),
+        loc,
+      };
     }
 
-and lower_or =
+and lower_or = loc =>
   fun
   | [] => failwith("Malformed or")
 
@@ -352,93 +432,140 @@ and lower_or =
   // (or lhs rhs)
   | [pred_item, ...rest] => {
       let pred = lower_expr(pred_item);
-      let then_ = Ast.Boolean({ value: true });
-      let else_ = Some(lower_or(rest));
+      let then_ =
+        Ast.{
+          kind: Ast.Boolean({ value: true }),
+          loc,
+        };
+      let else_ = Some(lower_or(loc, rest));
 
-      Ast.If_cond({
-        pred,
-        then_,
-        else_,
-      });
+      Ast.{
+        kind:
+          Ast.If_cond({
+            pred,
+            then_,
+            else_,
+          }),
+        loc,
+      };
     }
 
-and lower_func_call = (callee_item, arg_items) => {
+and lower_func_call = (loc, callee_item, arg_items) => {
   let callee = lower_expr(callee_item);
   let args = lower_body(arg_items);
 
-  Ast.Func_call({
-    callee,
-    args,
-  });
+  Ast.{
+    kind:
+      Ast.Func_call({
+        callee,
+        args,
+      }),
+    loc,
+  };
 }
 
-and lower_intrinsic = (name, arg_items) => {
+and lower_intrinsic = (loc, name, arg_items) => {
   // (@name ...)
   let args = lower_body(arg_items);
 
-  Ast.Intrinsic_func({
-    name,
-    args,
-  });
+  Ast.{
+    kind:
+      Ast.Intrinsic_func({
+        name,
+        args,
+      }),
+    loc,
+  };
 }
 
 // List expr
-and lower_list = items =>
-  switch (items) {
+and lower_list = loc =>
+  fun
   | [] => failwith("Empty expression")
 
   | [head, ...args] =>
     switch (head) {
     // Program structure
-    | Expr.Symbol("import", _) => lower_import(args)
-    | Expr.Symbol("mod", _) => lower_module_def(args)
-    | Expr.Symbol("do", _) => lower_do_block(args)
+    | Expr.Symbol("import", _) => lower_import(loc, args)
+    | Expr.Symbol("mod", _) => lower_module_def(loc, args)
+    | Expr.Symbol("do", _) => lower_do_block(loc, args)
 
     // Functions
-    | Expr.Symbol("fn", _) => lower_lambda(args)
-    | Expr.Symbol("def", _) => lower_def(args)
+    | Expr.Symbol("fn", _) => lower_lambda(loc, args)
+    | Expr.Symbol("def", _) => lower_def(loc, args)
     | Expr.Symbol("|>", _) => lower_pipe(args)
 
     // Variables
-    | Expr.Symbol("let", _) => lower_let_binding(args)
+    | Expr.Symbol("let", _) => lower_let_binding(loc, args)
 
     // Control flow
-    | Expr.Symbol("if", _) => lower_if_cond(args)
+    | Expr.Symbol("if", _) => lower_if_cond(loc, args)
     | Expr.Symbol("cond", _) => lower_cond(args)
-    | Expr.Symbol("match", _) => lower_match_cond(args)
-    | Expr.Symbol("and", _) => lower_and(args)
-    | Expr.Symbol("or", _) => lower_or(args)
+    | Expr.Symbol("match", _) => lower_match_cond(loc, args)
+    | Expr.Symbol("and", _) => lower_and(loc, args)
+    | Expr.Symbol("or", _) => lower_or(loc, args)
 
     // Intrinsics
     | Expr.Symbol(name, _)
         when String.starts_with(~prefix=Constants.intrinsic_prefix, name) =>
-      lower_intrinsic(name, args)
+      lower_intrinsic(loc, name, args)
 
-    | _ => lower_func_call(head, args)
+    | _ => lower_func_call(loc, head, args)
     }
-  }
 
 // Primitive expr
 and lower_expr =
   fun
   // Expr lists
-  | Expr.List(items, _) => lower_list(items)
+  | Expr.List(items, loc) =>
+    Location.keep(() => {
+      Location.set(loc);
+
+      lower_list(loc, items);
+    })
 
   // Value lists
-  | Expr.Value_list(items, _) =>
-    Ast.List_literal({ value: lower_body(items) })
+  | Expr.Value_list(items, loc) =>
+    Ast.{
+      kind: Ast.List_literal({ value: lower_body(items) }),
+      loc,
+    }
 
   // Primitive values
-  | Expr.String(value, _) => Ast.String({ value: value })
-  | Expr.Number(value, _) => Ast.Number({ value: value })
+  | Expr.String(value, loc) =>
+    Ast.{
+      kind: Ast.String({ value: value }),
+      loc,
+    }
+  | Expr.Number(value, loc) =>
+    Ast.{
+      kind: Ast.Number({ value: value }),
+      loc,
+    }
 
   // Builtin values
-  | Expr.Symbol("true", _) => Ast.Boolean({ value: true })
-  | Expr.Symbol("false", _) => Ast.Boolean({ value: false })
-  | Expr.Symbol("nil", _) => Ast.Unit
+  | Expr.Symbol("true", loc) =>
+    Ast.{
+      kind: Ast.Boolean({ value: true }),
+      loc,
+    }
+  | Expr.Symbol("false", loc) =>
+    Ast.{
+      kind: Ast.Boolean({ value: false }),
+      loc,
+    }
+  | Expr.Symbol("nil", loc) =>
+    Ast.{
+      kind: Ast.Unit,
+      loc,
+    }
 
   // Variables
-  | Expr.Symbol(name, _) => Ast.Variable({ name: name })
+  | Expr.Symbol(name, loc) =>
+    Ast.{
+      kind: Ast.Variable({ name: name }),
+      loc,
+    }
 
 // List of exprs
 and lower_body = items => List.map(lower_expr, items);
@@ -449,33 +576,49 @@ and lower_body = items => List.map(lower_expr, items);
 let check_top_level = body => {
   let is_main =
     fun
-    | Ast.Let_binding({ pattern: Ast.P_named_value({ name }), _ })
+    | Ast.{
+        kind: Ast.Let_binding({ pattern: Ast.P_named_value({ name }), _ }),
+        _,
+      }
         when String.equal(name, Constants.entrypoint) =>
       true
     | _ => false;
 
   let is_definition =
     fun
-    | Ast.Import(_)
-    | Ast.Module_def(_)
-    | Ast.Let_binding(_) => true
+    | Ast.{ kind: Ast.Import(_), _ }
+    | Ast.{ kind: Ast.Module_def(_), _ }
+    | Ast.{ kind: Ast.Let_binding(_), _ } => true
     | _ => false;
 
-  if (List.exists(is_main, body) && !List.for_all(is_definition, body)) {
-    failwith("Only definitions are allowed outside of `(def main)`");
+  if (List.exists(is_main, body)) {
+    switch (List.find_opt(node => !is_definition(node), body)) {
+    | Some({ loc, _ }) =>
+      Location.set(loc);
+      failwith("Only definitions are allowed outside of `(def main)`");
+
+    | None => ()
+    };
   };
 };
 
 let lower_program =
   fun
-  | Expr.List([], _) => Ast.Unit
+  | Expr.List([], loc) =>
+    Ast.{
+      kind: Ast.Unit,
+      loc,
+    }
 
-  | Expr.List(body_items, _) => {
+  | Expr.List(body_items, loc) => {
       let body = lower_body(body_items);
 
       check_top_level(body);
 
-      Ast.Program({ body: body });
+      Ast.{
+        kind: Ast.Program({ body: body }),
+        loc,
+      };
     }
 
   | _ => failwith("Malformed program");

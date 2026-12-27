@@ -17,7 +17,11 @@ let rec parse_until = (closer, items) =>
     }
 
 and parse_list = (opening_loc, closer, wrap, tokens) => {
-  let (items, closing_loc, rest) = parse_until(closer, [], tokens);
+  let (items, closing_loc, rest) =
+    Location.keep(() => {
+      Location.set(opening_loc);
+      parse_until(closer, [], tokens);
+    });
 
   let loc =
     Location.{
@@ -33,8 +37,10 @@ and parse_expr =
   | [] => failwith("Unexpected end of input")
 
   // Closing
-  | [(Token.R_paren | Token.R_bracket, _), ..._] =>
-    failwith("Unexpected closing")
+  | [(Token.R_paren | Token.R_bracket, loc), ..._] => {
+      Location.set(loc);
+      failwith("Unexpected closing");
+    }
 
   // Opening
   | [(Token.L_paren, opening_loc), ...rest] =>

@@ -121,6 +121,14 @@ let rec tokenize_into = (file, start, tokens) =>
 
   // Anything else
   | input => {
+      Location.set(
+        Location.{
+          file,
+          start,
+          stop: start + 1,
+        },
+      );
+
       let (token, rest) = read_token(input);
       let stop = start + distance_to(input, rest);
 

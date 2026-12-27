@@ -137,7 +137,11 @@ and apply_args = callee =>
   fun
   | [] => callee
   | [arg] => apply(arg, callee)
-  | [arg, ...rest] => apply_args(apply(arg, callee), rest)
+  | [arg, ...rest] => {
+      let callee = Location.keep(() => apply(arg, callee));
+
+      apply_args(callee, rest);
+    }
 
 and call = args =>
   fun
@@ -203,7 +207,7 @@ and eval_match = (env, value) =>
       let scope = new_scope("match", Some(env));
 
       if (check_pattern_and_define(scope, (pattern, value))) {
-        eval(scope, body_node);
+        eval_last(scope, body_node);
       } else {
         eval_match(env, value, rest);
       };
@@ -213,7 +217,7 @@ and eval_body = env =>
   fun
   | [] => Value.Unit
 
-  | [node] => eval(env, node)
+  | [node] => eval_last(env, node)
 
   | [node, ...rest] => {
       eval(env, node) |> ignore;
@@ -221,60 +225,61 @@ and eval_body = env =>
       eval_body(env, rest);
     }
 
-and eval = env =>
-  fun
+// Evaluates a node and then goes back to where we were
+and eval = (env, node) => Location.keep(() => eval_last(env, node))
+
+// When nothing is left to do after the node, so a function can end with calling itself without growing the stack
+and eval_last = (env, { kind, loc }) => {
+  Location.set(loc);
+
+  switch (kind) {
   // Program structure
   | Ast.Program({ body: body_nodes }) => eval_body(env, body_nodes)
 
-  | Ast.Import({ path, members }) => {
-      let scope = import_module(env, path);
+  | Ast.Import({ path, members }) =>
+    let scope = Location.keep(() => import_module(env, path));
 
-      switch (members) {
-      | Ast.I_module({ name }) => define_module(env, name, scope)
+    switch (members) {
+    | Ast.I_module({ name }) => define_module(env, name, scope)
 
-      | Ast.I_selected({ members }) =>
-        List.iter(
-          ((member, name)) =>
-            switch (Hashtbl.find_opt(Value.(scope.vars), member)) {
-            | Some(value) => define(env, name, value)
+    | Ast.I_selected({ members }) =>
+      List.iter(
+        ((member, name)) =>
+          switch (Hashtbl.find_opt(Value.(scope.vars), member)) {
+          | Some(value) => define(env, name, value)
 
-            | None =>
-              failwith(
-                Printf.sprintf("`%s` has no member `%s`", path, member),
-              )
-            },
-          members,
-        )
+          | None =>
+            failwith(Printf.sprintf("`%s` has no member `%s`", path, member))
+          },
+        members,
+      )
 
-      | Ast.I_all =>
-        // Define all members in module into the current scope, skipping the [main] entrypoint
-        Hashtbl.iter(
-          (key, value) =>
-            if (!String.equal(key, Constants.entrypoint)) {
-              define(env, key, value);
-            },
-          Value.(scope.vars),
-        )
-      };
+    | Ast.I_all =>
+      // Define all members in module into the current scope, skipping the [main] entrypoint
+      Hashtbl.iter(
+        (key, value) =>
+          if (!String.equal(key, Constants.entrypoint)) {
+            define(env, key, value);
+          },
+        Value.(scope.vars),
+      )
+    };
 
-      Value.Unit;
-    }
+    Value.Unit;
 
-  | Ast.Module_def({ name, body: body_nodes }) => {
-      let scope = new_scope(Printf.sprintf("mod %s", name), Some(env));
+  | Ast.Module_def({ name, body: body_nodes }) =>
+    let scope = new_scope(Printf.sprintf("mod %s", name), Some(env));
 
-      eval_body(scope, body_nodes) |> ignore;
+    eval_body(scope, body_nodes) |> ignore;
 
-      define_module(env, name, scope);
+    define_module(env, name, scope);
 
-      Value.Unit;
-    }
+    Value.Unit;
 
-  | Ast.Do_block({ body: body_nodes }) => {
-      let scope = new_scope("do", Some(env));
+  | Ast.Do_block({ body: body_nodes }) =>
+    let scope = new_scope("do", Some(env));
 
-      eval_body(scope, body_nodes);
-    }
+    eval_body(scope, body_nodes);
 
   // Functions
   | Ast.Lambda({ params, body: body_nodes }) =>
@@ -284,63 +289,59 @@ and eval = env =>
       env,
     })
 
-  | Ast.Func_call({ callee: callee_node, args: arg_nodes }) => {
-      let callee = eval(env, callee_node);
-      let args = List.map(eval(env), arg_nodes);
+  | Ast.Func_call({ callee: callee_node, args: arg_nodes }) =>
+    let callee = eval(env, callee_node);
+    let args = List.map(eval(env), arg_nodes);
 
-      call(args, callee);
-    }
+    call(args, callee);
 
-  | Ast.Intrinsic_func({ name, args: arg_nodes }) => {
-      let args = List.map(eval(env), arg_nodes);
+  | Ast.Intrinsic_func({ name, args: arg_nodes }) =>
+    let args = List.map(eval(env), arg_nodes);
 
-      // Skips all bliss calling logic (currying, etc.) by calling directly into the Reason functions
-      Intrinsics.call(~apply=call, name, args);
-    }
+    // Skips all bliss calling logic (currying, etc.) by calling directly into the Reason functions
+    Intrinsics.call(~apply=call, name, args);
 
   // Bindings
-  | Ast.Let_binding({ pattern, value: value_node }) => {
-      let value = eval(env, value_node);
+  | Ast.Let_binding({ pattern, value: value_node }) =>
+    let value = eval(env, value_node);
 
-      destructure_value(env, pattern, value);
+    destructure_value(env, pattern, value);
 
-      value;
-    }
+    value;
 
   // Control flow
-  | Ast.If_cond({ pred: pred_node, then_: then_node, else_: else_node }) => {
-      let pred = eval(env, pred_node);
+  | Ast.If_cond({ pred: pred_node, then_: then_node, else_: else_node }) =>
+    let pred = eval(env, pred_node);
 
-      switch (pred, else_node) {
-      | (Value.Boolean(true), _) => eval(env, then_node)
-      | (Value.Boolean(false), Some(else_node)) => eval(env, else_node)
-      | (Value.Boolean(false), None) => Value.Unit
+    switch (pred, else_node) {
+    | (Value.Boolean(true), _) => eval_last(env, then_node)
+    | (Value.Boolean(false), Some(else_node)) => eval_last(env, else_node)
+    | (Value.Boolean(false), None) => Value.Unit
 
-      | _ => failwith("Predicate in if conditional must be a boolean")
-      };
-    }
+    | _ => failwith("Predicate in if conditional must be a boolean")
+    };
 
-  | Ast.Match_cond({ value: value_node, branches }) => {
-      let value = eval(env, value_node);
+  | Ast.Match_cond({ value: value_node, branches }) =>
+    let value = eval(env, value_node);
 
-      eval_match(env, value, branches);
-    }
+    eval_match(env, value, branches);
 
   // Variables
   | Ast.Variable({ name }) => lookup(env, name)
 
   // Values
-  | Ast.List_literal({ value: item_nodes }) => {
-      let items = List.map(eval(env), item_nodes);
+  | Ast.List_literal({ value: item_nodes }) =>
+    let items = List.map(eval(env), item_nodes);
 
-      Value.List(items);
-    }
+    Value.List(items);
 
   | Ast.String({ value }) => Value.String(value)
   | Ast.Number({ value }) => Value.Number(value)
   | Ast.Boolean({ value }) => Value.Boolean(value)
 
-  | Ast.Unit => Value.Unit;
+  | Ast.Unit => Value.Unit
+  };
+};
 
 let run_prelude = () => {
   let scope = new_scope("prelude", None);

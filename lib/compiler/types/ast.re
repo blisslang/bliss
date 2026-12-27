@@ -1,5 +1,10 @@
 [@deriving bliss_pretty]
-type node =
+type node = {
+  kind: node_kind,
+  loc: Location.location,
+}
+
+and node_kind =
   // Program structure
   | Program({body: list(node)})
   | Import({
@@ -86,12 +91,13 @@ let rec pattern_to_code =
   | P_wildcard => "_"
   | P_named_value({ name }) => name
 
-  | P_literal({ value: String({ value }) }) =>
+  | P_literal({ value: { kind: String({ value }) } }) =>
     Printf.sprintf("\"%s\"", value)
-  | P_literal({ value: Number({ value }) }) =>
+  | P_literal({ value: { kind: Number({ value }) } }) =>
     Printf.sprintf("%.15g", value)
-  | P_literal({ value: Boolean({ value }) }) => string_of_bool(value)
-  | P_literal({ value: Unit }) => "nil"
+  | P_literal({ value: { kind: Boolean({ value }) } }) =>
+    string_of_bool(value)
+  | P_literal({ value: { kind: Unit } }) => "nil"
 
   | P_let_binding({ name, pattern }) =>
     Printf.sprintf("(let %s %s)", name, pattern_to_code(pattern))
@@ -105,7 +111,7 @@ let rec pattern_to_code =
 
 and list_pattern_to_code =
   fun
-  | P_literal({ value: List_literal(_) }) => []
+  | P_literal({ value: { kind: List_literal(_) } }) => []
   | P_head_tail({ head, tail }) => [
       pattern_to_code(head),
       ...list_pattern_to_code(tail),
