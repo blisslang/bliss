@@ -134,3 +134,6 @@
 ; Formatting
 (let show fmt/show)
 (let println fmt/println)
+
+; Control flow
+(def error [message] (@error message))

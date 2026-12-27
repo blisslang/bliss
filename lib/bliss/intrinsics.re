@@ -181,6 +181,9 @@ let call = (~apply, name, args) => {
       Unit;
     | ("@file/exists?", [String(path)]) => Boolean(Sys.file_exists(path))
 
+    // Control flow
+    | ("@error", [String(message)]) => failwith(message)
+
     | _ =>
       failwith(
         Printf.sprintf("Unknown intrinsic or wrong arguments: %s", name),
