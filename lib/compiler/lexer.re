@@ -32,7 +32,7 @@ let read_string = input => {
           | '\\' => '\\'
 
           | other =>
-            failwith(Printf.sprintf("Unknown escape sequence \\%c", other))
+            failwith(Printf.sprintf("Unknown escape sequence `\\%c`", other))
           };
 
         aux([escape_char, ...value], remaining);

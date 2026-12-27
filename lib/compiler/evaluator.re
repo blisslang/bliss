@@ -41,7 +41,7 @@ and lookup = (env, name) =>
   switch (Value.(Hashtbl.find_opt(env.vars, name), env.parent)) {
   | (Some(value), _) => value
   | (None, Some(parent)) => lookup(parent, name)
-  | _ => failwith(Printf.sprintf("Unbound variable: %s", name))
+  | _ => failwith(Printf.sprintf("Unbound variable `%s`", name))
   }
 
 // The scope of the file the code is in, which is always the one right below the prelude
@@ -67,7 +67,7 @@ and import_module = (env, path) => {
     switch (Unix.realpath(full_path)) {
     | file => file
     | exception (Unix.Unix_error(Unix.ENOENT, _, _)) =>
-      failwith(Printf.sprintf("Module not found: %s", path))
+      failwith(Printf.sprintf("Module not found `%s`", path))
     };
 
   switch (Hashtbl.find_opt(imported_modules, file)) {
@@ -75,7 +75,7 @@ and import_module = (env, path) => {
   | Some(Some(scope)) => scope
 
   // Started but not finished -> its importing itself
-  | Some(None) => failwith(Printf.sprintf("Circular import of %s", path))
+  | Some(None) => failwith(Printf.sprintf("Circular import of `%s`", path))
 
   // First time -> do the whole import ordeal
   | None =>
@@ -100,7 +100,7 @@ and destructure_value = (env, pattern, value) =>
   if (!check_pattern_and_define(env, (pattern, value))) {
     failwith(
       Printf.sprintf(
-        "No match for pattern %s with value: %s",
+        "No match for pattern `%s` with value `%s`",
         Ast.pattern_to_code(pattern),
         Value.show_value(value),
       ),
@@ -189,7 +189,7 @@ and check_pattern_and_define = env =>
 
       switch (pred) {
       | Value.Boolean(bool) => bool
-      | _ => failwith("Condition in where must be a boolean")
+      | _ => failwith("Condition in `where` must be a boolean")
       };
     } else {
       false;
@@ -239,7 +239,9 @@ and eval = env =>
             | Some(value) => define(env, name, value)
 
             | None =>
-              failwith(Printf.sprintf("%s has no member %s", path, member))
+              failwith(
+                Printf.sprintf("`%s` has no member `%s`", path, member),
+              )
             },
           members,
         )

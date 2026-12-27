@@ -49,7 +49,7 @@ let compare_value = (lhs, rhs) =>
   | _ =>
     failwith(
       Printf.sprintf(
-        "Can't compare %s with %s",
+        "`%s` is not comparable to `%s`",
         show_value(lhs),
         show_value(rhs),
       ),

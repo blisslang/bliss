@@ -227,7 +227,7 @@ and lower_list_pattern =
   | [Expr.Symbol("&"), rest_item] => lower_pattern(rest_item)
 
   | [Expr.Symbol("&"), ..._] =>
-    failwith("Expected exactly one pattern after & in pattern")
+    failwith("Expected exactly one pattern after `&` in pattern")
 
   // [head ...]
   | [head_item, ...tail_items] => {
@@ -268,7 +268,7 @@ and lower_pattern =
 
   | Expr.List(_) =>
     failwith(
-      "Only (let name pattern) and (where pattern predicate) are allowed in pattern",
+      "Only `(let name pattern)` and `(where pattern predicate)` are allowed in pattern",
     )
 
   // [...]
@@ -448,7 +448,7 @@ let check_top_level = body => {
     | _ => false;
 
   if (List.exists(is_main, body) && !List.for_all(is_definition, body)) {
-    failwith("Only definitions are allowed outside of (def main)");
+    failwith("Only definitions are allowed outside of `(def main)`");
   };
 };
 

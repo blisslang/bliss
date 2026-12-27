@@ -18,7 +18,7 @@ let call = (~apply, name, args) => {
     | Value.Boolean(bool) => bool
     | _ =>
       failwith(
-        Printf.sprintf("Function passed to %s must return a boolean", name),
+        Printf.sprintf("Function passed to `%s` must return a boolean", name),
       )
     };
 
@@ -186,7 +186,7 @@ let call = (~apply, name, args) => {
 
     | _ =>
       failwith(
-        Printf.sprintf("Unknown intrinsic or wrong arguments: %s", name),
+        Printf.sprintf("Unknown intrinsic or wrong arguments `%s`", name),
       )
     }
   );
