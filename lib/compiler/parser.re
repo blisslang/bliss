@@ -5,8 +5,9 @@ let rec parse_until = (closer, items) =>
   fun
   | [] => failwith("Unclosed list")
 
-  | [token, ...rest] when Stdlib.(==)(token, closer) => (
+  | [(token, closing_loc), ...rest] when Stdlib.(==)(token, closer) => (
       List.rev(items),
+      closing_loc,
       rest,
     )
 
@@ -15,10 +16,16 @@ let rec parse_until = (closer, items) =>
       parse_until(closer, [expr, ...items], rest);
     }
 
-and parse_list = (closer, wrap, tokens) => {
-  let (items, rest) = parse_until(closer, [], tokens);
+and parse_list = (opening_loc, closer, wrap, tokens) => {
+  let (items, closing_loc, rest) = parse_until(closer, [], tokens);
 
-  (wrap(items), rest);
+  let loc =
+    Location.{
+      ...opening_loc,
+      stop: closing_loc.stop,
+    };
+
+  (wrap(items, loc), rest);
 }
 
 and parse_expr =
@@ -26,27 +33,63 @@ and parse_expr =
   | [] => failwith("Unexpected end of input")
 
   // Closing
-  | [Token.R_paren | Token.R_bracket, ..._] => failwith("Unexpected closing")
+  | [(Token.R_paren | Token.R_bracket, _), ..._] =>
+    failwith("Unexpected closing")
 
   // Opening
-  | [Token.L_paren, ...rest] =>
-    parse_list(Token.R_paren, items => Expr.List(items), rest)
+  | [(Token.L_paren, opening_loc), ...rest] =>
+    parse_list(
+      opening_loc,
+      Token.R_paren,
+      (items, loc) => Expr.List(items, loc),
+      rest,
+    )
 
-  | [Token.L_bracket, ...rest] =>
-    parse_list(Token.R_bracket, items => Expr.Value_list(items), rest)
+  | [(Token.L_bracket, opening_loc), ...rest] =>
+    parse_list(
+      opening_loc,
+      Token.R_bracket,
+      (items, loc) => Expr.Value_list(items, loc),
+      rest,
+    )
 
   // Atoms
-  | [Token.String(string), ...rest] => (Expr.String(string), rest)
-  | [Token.Number(number), ...rest] => (Expr.Number(number), rest)
-  | [Token.Symbol(symbol), ...rest] => (Expr.Symbol(symbol), rest);
+  | [(Token.String(string), loc), ...rest] => (
+      Expr.String(string, loc),
+      rest,
+    )
+  | [(Token.Number(number), loc), ...rest] => (
+      Expr.Number(number, loc),
+      rest,
+    )
+  | [(Token.Symbol(symbol), loc), ...rest] => (
+      Expr.Symbol(symbol, loc),
+      rest,
+    );
 
-let rec parse_all = exprs =>
+let rec parse_all = (loc, exprs) =>
   fun
-  | [] => Expr.List(List.rev(exprs))
+  | [] => Expr.List(List.rev(exprs), loc)
 
   | tokens => {
       let (expr, rest) = parse_expr(tokens);
-      parse_all([expr, ...exprs], rest);
+      parse_all(loc, [expr, ...exprs], rest);
     };
 
-let parse = tokens => parse_all([], tokens);
+let parse = (file, tokens) => {
+  let stop =
+    switch (List.last_opt(tokens)) {
+    | Some((_, last_loc)) => Location.(last_loc.stop)
+    | None => 0
+    };
+
+  // The whole file
+  let loc =
+    Location.{
+      file,
+      start: 0,
+      stop,
+    };
+
+  parse_all(loc, [], tokens);
+};

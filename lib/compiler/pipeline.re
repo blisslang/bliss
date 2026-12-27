@@ -23,7 +23,7 @@ let compile = (~debug=false, file, source) => {
     |> String.concat("\n")
   );
 
-  let syntax = Parser.parse(List.map(fst, tokens));
+  let syntax = Parser.parse(file, tokens);
   log(debug, "SYNTAX", () => Expr.show_expr(syntax));
 
   let ast = Ast_lowering.lower(syntax);

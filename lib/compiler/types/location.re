@@ -7,3 +7,6 @@ type location = {
 
 let show_location = ({ start, stop, _ }) =>
   Printf.sprintf("%d-%d", start, stop);
+
+// Used by [@deriving bliss_pretty] in the types that have a location
+let doc_location = loc => Bliss_pretty_runtime.Atom(show_location(loc));
