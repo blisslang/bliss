@@ -84,7 +84,7 @@ and import_module = (env, path) => {
 
     Hashtbl.replace(imported_modules, file, None);
 
-    let module_ = Pipeline.compile(code);
+    let module_ = Pipeline.compile(file, code);
     eval(scope, module_) |> ignore;
 
     // We only set the scope in the imports table after the eval of the module is fully done
@@ -345,7 +345,7 @@ and eval = env =>
 let run_prelude = () => {
   let scope = new_scope("prelude", None);
 
-  let prelude = Pipeline.compile(Prelude.code);
+  let prelude = Pipeline.compile("", Prelude.code);
 
   // Prelude -> defines the builtins, e.g. + and print
   eval(scope, prelude) |> ignore;

@@ -14,7 +14,8 @@ let () = {
 
   // Compile and run the program
   switch (
-    Pipeline.compile(~debug=true, code) |> Evaluator.run(~debug=false, file)
+    Pipeline.compile(~debug=true, file, code)
+    |> Evaluator.run(~debug=false, file)
   ) {
   | () => ()
 

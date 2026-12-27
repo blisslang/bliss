@@ -95,20 +95,44 @@ let read_token =
       (token, remaining);
     };
 
-let rec tokenize_into = tokens =>
+// How many characters there are between two places in the input
+let rec distance_to = (from, until) =>
+  switch (from) {
+  | [_, ...rest] when !Stdlib.(===)(from, until) =>
+    1 + distance_to(rest, until)
+  | _ => 0
+  };
+
+let rec tokenize_into = (file, start, tokens) =>
   fun
   | [] => List.rev(tokens)
 
   // Whitespace
-  | [c, ...rest] when Char.Ascii.is_white(c) => tokenize_into(tokens, rest)
+  | [c, ...rest] when Char.Ascii.is_white(c) =>
+    tokenize_into(file, start + 1, tokens, rest)
 
   // Comments
-  | [';', ...rest] => tokenize_into(tokens, skip_comment(rest))
+  | [';', ..._] as input => {
+      let rest = skip_comment(input);
+      let stop = start + distance_to(input, rest);
+
+      tokenize_into(file, stop, tokens, rest);
+    }
 
   // Anything else
   | input => {
       let (token, rest) = read_token(input);
-      tokenize_into([token, ...tokens], rest);
+      let stop = start + distance_to(input, rest);
+
+      let location =
+        Location.{
+          file,
+          start,
+          stop,
+        };
+
+      tokenize_into(file, stop, [(token, location), ...tokens], rest);
     };
 
-let tokenize = source => source |> String.to_list |> tokenize_into([]);
+let tokenize = (file, source) =>
+  source |> String.to_list |> tokenize_into(file, 0, []);
