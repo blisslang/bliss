@@ -3,7 +3,61 @@ open Types;
 
 // Special forms
 
-let rec lower_module_def =
+let rec lower_import_member =
+  fun
+  // member
+  | Expr.Symbol(member) => (member, member)
+
+  // (let name member)
+  | Expr.List([Expr.Symbol("let"), Expr.Symbol(name), Expr.Symbol(member)]) => (
+      member,
+      name,
+    )
+
+  | _ => failwith("Imported members must be symbols")
+
+and lower_import =
+  fun
+  | [] => failwith("Malformed import")
+
+  // (import path/module)
+  | [Expr.Symbol(path)] => {
+      let name = Filename.basename(path);
+
+      Ast.Import({
+        path,
+        members: Ast.I_module({ name: name }),
+      });
+    }
+
+  // (import path/module *)
+  | [Expr.Symbol(path), Expr.Symbol(s)]
+      when String.equal(s, Constants.import_all_wildcard) =>
+    Ast.Import({
+      path,
+      members: Ast.I_all,
+    })
+
+  // (import path/module name)
+  | [Expr.Symbol(path), Expr.Symbol(name)] =>
+    Ast.Import({
+      path,
+      members: Ast.I_module({ name: name }),
+    })
+
+  // (import path/module [member1 member2 ...])
+  | [Expr.Symbol(path), Expr.Value_list(member_items)] => {
+      let members = List.map(lower_import_member, member_items);
+
+      Ast.Import({
+        path,
+        members: Ast.I_selected({ members: members }),
+      });
+    }
+
+  | _ => failwith("Wrong number of args for import")
+
+and lower_module_def =
   fun
   // (mod name ...)
   | [Expr.Symbol(name), ...body_items] => {
@@ -335,6 +389,7 @@ and lower_list = items =>
   | [head, ...args] =>
     switch (head) {
     // Program structure
+    | Expr.Symbol("import") => lower_import(args)
     | Expr.Symbol("mod") => lower_module_def(args)
     | Expr.Symbol("do") => lower_do_block(args)
 
@@ -400,6 +455,7 @@ let check_top_level = body => {
 
   let is_definition =
     fun
+    | Ast.Import(_)
     | Ast.Module_def(_)
     | Ast.Let_binding(_) => true
     | _ => false;

@@ -2,6 +2,10 @@
 type node =
   // Program structure
   | Program({body: list(node)})
+  | Import({
+      path: string,
+      members: import_members,
+    })
   | Module_def({
       name: string,
       body: list(node),
@@ -66,4 +70,12 @@ and pattern =
   | P_where({
       pattern,
       pred: node,
-    });
+    })
+
+and import_members =
+  // utils/name
+  | I_module({name: string})
+  // [name name]
+  | I_selected({members: list((string, string))})
+  // *
+  | I_all;

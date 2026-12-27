@@ -1,0 +1,8 @@
+; Used by example [013-imports]
+
+(println "Loading string-utils")
+
+(def add-end [end text] (string/concat text end))
+
+(def shout [text] (add-end "!" (string/to-upper text)))
+(def whisper [text] (add-end "..." (string/to-lower text)))

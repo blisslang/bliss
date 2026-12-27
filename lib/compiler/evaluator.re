@@ -4,14 +4,17 @@ open Bliss_lib;
 
 let debug = ref(false);
 
-let new_scope = (name, parent) =>
+// Files/modules that are already imported, or None while they are still running
+let imported_modules = Hashtbl.create(8);
+
+let rec new_scope = (name, parent) =>
   Value.{
     name,
     vars: Hashtbl.create(8),
     parent,
-  };
+  }
 
-let define = (env, name, value) =>
+and define = (env, name, value) =>
   // _ is never defined so it can be used multiple times in a scope and never used as a value
   if (!String.equal(name, Constants.wildcard)) {
     Hashtbl.replace(Value.(env.vars), name, value);
@@ -19,16 +22,80 @@ let define = (env, name, value) =>
     if (debug^) {
       print_endline(Value.show_env(env));
     };
-  };
+  }
 
-let rec lookup = (env, name) =>
+// Defines the vars inside the module scope in the parent scope namespaced by the module name
+// e.g. (mod math (def round ...)) get exposed as math/round in the parent scope
+and define_module = (env, name, scope) =>
+  Hashtbl.iter(
+    (key, value) =>
+      define(
+        env,
+        Printf.sprintf("%s%s%s", name, Constants.module_separator, key),
+        value,
+      ),
+    Value.(scope.vars),
+  )
+
+and lookup = (env, name) =>
   switch (Value.(Hashtbl.find_opt(env.vars, name), env.parent)) {
   | (Some(value), _) => value
   | (None, Some(parent)) => lookup(parent, name)
   | _ => failwith(Printf.sprintf("Unbound variable: %s", name))
-  };
+  }
 
-let rec apply = arg =>
+// The scope of the file the code is in, which is always the one right below the prelude
+and file_scope = env =>
+  switch (Value.(env.parent)) {
+  | Some({ parent: Some(_), _ } as parent) => file_scope(parent)
+  | _ => env
+  }
+
+and import_module = (env, path) => {
+  let importer = file_scope(env);
+
+  // The path starts from the folder of the file with the import
+  let folder = Filename.dirname(Value.(importer.name));
+
+  let full_path =
+    Filename.concat(
+      folder,
+      Printf.sprintf("%s%s", path, Constants.source_file_ext),
+    );
+
+  let file =
+    switch (Unix.realpath(full_path)) {
+    | file => file
+    | exception (Unix.Unix_error(Unix.ENOENT, _, _)) =>
+      failwith(Printf.sprintf("Module not found: %s", path))
+    };
+
+  switch (Hashtbl.find_opt(imported_modules, file)) {
+  // Already imported -> reuse the scope
+  | Some(Some(scope)) => scope
+
+  // Started but not finished -> its importing itself
+  | Some(None) => failwith(Printf.sprintf("Circular import of %s", path))
+
+  // First time -> do the whole import ordeal
+  | None =>
+    let code = In_channel.(with_open_text(file, input_all));
+    let scope = new_scope(file, Value.(importer.parent));
+
+    Hashtbl.replace(imported_modules, file, None);
+
+    let module_ = Pipeline.compile(code);
+    eval(scope, module_) |> ignore;
+
+    // We only set the scope in the imports table after the eval of the module is fully done
+    // This is so its None while evaling the module, to catch potential circular imports, etc.
+    Hashtbl.replace(imported_modules, file, Some(scope));
+
+    scope;
+  };
+}
+
+and apply = arg =>
   fun
   | Value.Lambda({ params: [param, ...rest], body: body_nodes, env }) => {
       let scope = new_scope("fn", Some(env));
@@ -147,22 +214,44 @@ and eval = env =>
   // Program structure
   | Ast.Program({ body: body_nodes }) => eval_body(env, body_nodes)
 
+  | Ast.Import({ path, members }) => {
+      let scope = import_module(env, path);
+
+      switch (members) {
+      | Ast.I_module({ name }) => define_module(env, name, scope)
+
+      | Ast.I_selected({ members }) =>
+        List.iter(
+          ((member, name)) =>
+            switch (Hashtbl.find_opt(Value.(scope.vars), member)) {
+            | Some(value) => define(env, name, value)
+
+            | None =>
+              failwith(Printf.sprintf("%s has no member %s", path, member))
+            },
+          members,
+        )
+
+      | Ast.I_all =>
+        // Define all members in module into the current scope, skipping the [main] entrypoint
+        Hashtbl.iter(
+          (key, value) =>
+            if (!String.equal(key, Constants.entrypoint)) {
+              define(env, key, value);
+            },
+          Value.(scope.vars),
+        )
+      };
+
+      Value.Unit;
+    }
+
   | Ast.Module_def({ name, body: body_nodes }) => {
       let scope = new_scope(Printf.sprintf("mod %s", name), Some(env));
 
       eval_body(scope, body_nodes) |> ignore;
 
-      // Defines the vars inside the module scope in the parent scope namespaced by the module name
-      // e.g. (mod math (def round ...)) get exposed as math/round in the parent scope
-      Hashtbl.iter(
-        (key, value) =>
-          define(
-            env,
-            Printf.sprintf("%s%s%s", name, Constants.module_separator, key),
-            value,
-          ),
-        Value.(scope.vars),
-      );
+      define_module(env, name, scope);
 
       Value.Unit;
     }
@@ -250,8 +339,11 @@ let run_prelude = () => {
   scope;
 };
 
-let run_program = (program, prelude_scope) => {
-  let global_scope = new_scope("global", Some(prelude_scope));
+let run_program = (file, program, prelude_scope) => {
+  // The scope is named after its file path, just like imported files, for resolving import paths
+  let global_scope = new_scope(file, Some(prelude_scope));
+
+  Hashtbl.replace(imported_modules, file, None);
 
   // User program
   eval(global_scope, program) |> ignore;
@@ -263,10 +355,10 @@ let run_program = (program, prelude_scope) => {
   };
 };
 
-let run = (~debug as is_debug=false, program) => {
+let run = (~debug as is_debug=false, file, program) => {
   let prelude_scope = run_prelude();
 
   debug := is_debug;
 
-  run_program(program, prelude_scope);
+  run_program(Unix.realpath(file), program, prelude_scope);
 };

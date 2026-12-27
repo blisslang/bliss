@@ -1,3 +1,6 @@
+// The file extension of bliss source files
+let source_file_ext = ".bliss";
+
 // The function that runs when a program starts, if defined
 let entrypoint = "main";
 
@@ -9,3 +12,6 @@ let intrinsic_prefix = "@";
 
 // Wildcard used in match patterns and to ignore the value of a variable
 let wildcard = "_";
+
+// Wildcard used when importing all members into the current scope
+let import_all_wildcard = "*";

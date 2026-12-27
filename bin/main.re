@@ -13,5 +13,5 @@ let () = {
   let code = In_channel.(with_open_text(file, input_all));
 
   // Compile and run the program
-  Pipeline.compile(~debug=true, code) |> Evaluator.run(~debug=false);
+  Pipeline.compile(~debug=true, code) |> Evaluator.run(~debug=false, file);
 };

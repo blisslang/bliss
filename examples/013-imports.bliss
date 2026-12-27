@@ -1,0 +1,27 @@
+; [import] runs another file and exposes everything that is defined inside of it
+; The path starts from this file and doesn't need .bliss at the end
+
+; Imports the file as a module, automatically named after the filename
+(import lib/string-utils) ; Loading string-utils
+(println (string-utils/shout "hi")) ; HI!
+
+; Imports the file as a module, with a custom name
+(import lib/string-utils str) ; A file only runs once, so nothing is loaded again here
+(println (str/whisper "HI")) ; hi...
+
+; Imports only the selected members directly into the current scope, without any prefix
+; Use [let] to give a member another name than their internal name
+(import lib/string-utils [shout (let quiet whisper)])
+(println (shout "hey")) ; HEY!
+(println (quiet "HEY")) ; hey...
+
+; Imports all members directly into the current scope, without any prefix
+(import lib/string-utils *)
+(println (whisper "HELLO")) ; hello...
+
+; You can import modules anywhere, including inside functions
+(def greet [name]
+  (import lib/string-utils loud) ; The imported members only exist in this scope
+  (loud/shout (string/concat "hello " name)))
+
+(println (greet "Ada")) ; HELLO ADA!
