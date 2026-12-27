@@ -116,27 +116,27 @@ and lower_def =
   | [Expr.Symbol(_)] => failwith("Malformed function definition")
 
   // (def name [...] (...))
-  | [pattern_item, Expr.Value_list(_) as param_item, ...body_items]
+  | [Expr.Symbol(name), Expr.Value_list(_) as param_item, ...body_items]
       when !List.is_empty(body_items) => {
-      let pattern = lower_pattern(pattern_item);
       let value = lower_lambda([param_item, ...body_items]);
 
       Ast.Let_binding({
-        pattern,
+        pattern: Ast.P_named_value({ name: name }),
         value,
       });
     }
 
   // (def name (...))
-  | [pattern_item, ...body_items] => {
-      let pattern = lower_pattern(pattern_item);
+  | [Expr.Symbol(name), ...body_items] => {
       let value = lower_lambda([Expr.Value_list([]), ...body_items]);
 
       Ast.Let_binding({
-        pattern,
+        pattern: Ast.P_named_value({ name: name }),
         value,
       });
     }
+
+  | _ => failwith("Function name must be a symbol")
 
 and lower_pipe =
   fun
