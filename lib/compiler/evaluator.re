@@ -100,7 +100,7 @@ and destructure_value = (env, pattern, value) =>
   if (!check_pattern_and_define(env, (pattern, value))) {
     failwith(
       Printf.sprintf(
-        "No match for pattern %s of right hand side value: %s",
+        "No match for pattern %s with value: %s",
         Ast.pattern_to_code(pattern),
         Value.show_value(value),
       ),

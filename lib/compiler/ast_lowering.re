@@ -78,28 +78,13 @@ and lower_do_block = body_items => {
   Ast.Do_block({ body: body });
 }
 
-and lower_params = params => {
-  let rec aux = acc =>
-    fun
-    | [] => List.rev(acc)
-
-    // [...]
-    | [pattern_item, ...rest] => {
-        let pattern = lower_pattern(pattern_item);
-
-        aux([pattern, ...acc], rest);
-      };
-
-  aux([], params);
-}
-
 and lower_lambda =
   fun
   | [] => failwith("Malformed lambda function")
 
   // (fn [...] (...))
   | [Expr.Value_list(param_items), ...body_items] => {
-      let params = lower_params(param_items);
+      let params = List.map(lower_pattern, param_items);
       let body = lower_body(body_items);
 
       Ast.Lambda({
