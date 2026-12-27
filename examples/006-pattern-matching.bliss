@@ -1,0 +1,32 @@
+; [match] picks a branch by what a value looks like, and gives names to the parts inside it
+; Use pattern matching when you want to compare the shape of something, not only the value
+
+;   - [&] for the rest of a list
+;   - [where] for a post condition
+;   - [_] for wildcards
+
+; The branches are always ran sequentially from top to bottom, so the order they are defined matters
+; Only the first matching branch gets executed, branches do not falltrough
+(def robot [command]
+  (match command
+    ["stop" "Standing still"]
+    [["go" direction] (string/concat "Going " direction)]
+    [["say" & words] (string/join " " words)]
+    [(where ["wait" seconds] (> seconds 60)) "Too long"]
+    [["wait" _] "Waiting"]
+    [_ "Unrecognized command"]))
+
+(println (robot "stop")) ; Standing still
+(println (robot ["go" "north"])) ; Going north
+(println (robot ["say" "hello" "there"])) ; hello there
+(println (robot ["wait" 90])) ; Too long
+(println (robot ["wait" 5])) ; Waiting
+(println (robot ["dance"])) ; Unrecognized command
+
+; Patterns can be as deep as the value is, use [let] anywhere in a pattern to give a name to a part
+(match [["Ada" 36] ["Bob" 25] ["Eve" 51]]
+  [[(let person [name age]) & others]
+   (println person) ; [Ada 36]
+   (println name) ; Ada
+   (println age) ; 36
+   (println others)]) ; [[Bob 25] [Eve 51]]
