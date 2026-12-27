@@ -114,27 +114,27 @@ and lower_def =
   | [Expr.Symbol(_)] => failwith("Malformed function definition")
 
   // (def name [...] (...))
-  | [Expr.Symbol(name), Expr.Value_list(_) as param_item, ...body_items]
+  | [pattern_item, Expr.Value_list(_) as param_item, ...body_items]
       when !List.is_empty(body_items) => {
+      let pattern = lower_pattern(pattern_item);
       let value = lower_lambda([param_item, ...body_items]);
 
       Ast.Let_binding({
-        name,
+        pattern,
         value,
       });
     }
 
   // (def name (...))
-  | [Expr.Symbol(name), ...body_items] => {
+  | [pattern_item, ...body_items] => {
+      let pattern = lower_pattern(pattern_item);
       let value = lower_lambda([Expr.Value_list([]), ...body_items]);
 
       Ast.Let_binding({
-        name,
+        pattern,
         value,
       });
     }
-
-  | _ => failwith("Function name must be a symbol")
 
 and lower_pipe =
   fun
@@ -159,12 +159,13 @@ and lower_let_binding =
   fun
   | [] => failwith("Malformed let binding")
 
-  // (let name value)
-  | [Expr.Symbol(name), value_item] => {
+  // (let pattern value)
+  | [pattern_item, value_item] => {
+      let pattern = lower_pattern(pattern_item);
       let value = lower_expr(value_item);
 
       Ast.Let_binding({
-        name,
+        pattern,
         value,
       });
     }
@@ -447,10 +448,9 @@ and lower_body = items => List.map(lower_expr, items);
 let check_top_level = body => {
   let is_main =
     fun
-    | Ast.Let_binding({ name, _ })
+    | Ast.Let_binding({ pattern: Ast.P_named_value({ name }), _ })
         when String.equal(name, Constants.entrypoint) =>
       true
-
     | _ => false;
 
   let is_definition =

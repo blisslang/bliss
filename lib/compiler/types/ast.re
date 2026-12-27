@@ -26,7 +26,7 @@ type node =
     })
   // Bindings
   | Let_binding({
-      name: string,
+      pattern,
       value: node,
     })
   // Control flow
@@ -79,3 +79,35 @@ and import_members =
   | I_selected({members: list((string, string))})
   // *
   | I_all;
+
+// Shows a pattern like it looks in the code, e.g. [a b & rest]
+let rec pattern_to_code =
+  fun
+  | P_wildcard => "_"
+  | P_named_value({ name }) => name
+
+  | P_literal({ value: String({ value }) }) =>
+    Printf.sprintf("\"%s\"", value)
+  | P_literal({ value: Number({ value }) }) =>
+    Printf.sprintf("%.15g", value)
+  | P_literal({ value: Boolean({ value }) }) => string_of_bool(value)
+  | P_literal({ value: Unit }) => "nil"
+
+  | P_let_binding({ name, pattern }) =>
+    Printf.sprintf("(let %s %s)", name, pattern_to_code(pattern))
+
+  | P_where({ pattern, _ }) =>
+    Printf.sprintf("(where %s ...)", pattern_to_code(pattern))
+
+  // [] and [head & tail]
+  | (P_literal(_) | P_head_tail(_)) as list =>
+    Printf.sprintf("[%s]", String.concat(" ", list_pattern_to_code(list)))
+
+and list_pattern_to_code =
+  fun
+  | P_literal({ value: List_literal(_) }) => []
+  | P_head_tail({ head, tail }) => [
+      pattern_to_code(head),
+      ...list_pattern_to_code(tail),
+    ]
+  | rest => ["&", pattern_to_code(rest)];

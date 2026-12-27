@@ -143,7 +143,7 @@ and call = args =>
   | _ => failwith("Only functions can be called")
 
 // Checks if a value fits a pattern and defines the names in it along the way
-and pattern_matches = env =>
+and check_pattern_and_define = env =>
   fun
   | (Ast.P_wildcard, _) => true
 
@@ -160,19 +160,19 @@ and pattern_matches = env =>
     }
 
   | (Ast.P_head_tail({ head, tail }), Value.List([item, ...items])) =>
-    pattern_matches(env, (head, item))
-    && pattern_matches(env, (tail, Value.List(items)))
+    check_pattern_and_define(env, (head, item))
+    && check_pattern_and_define(env, (tail, Value.List(items)))
 
   | (Ast.P_head_tail(_), _) => false
 
   | (Ast.P_let_binding({ name, pattern }), value) => {
       define(env, name, value);
 
-      pattern_matches(env, (pattern, value));
+      check_pattern_and_define(env, (pattern, value));
     }
 
   | (Ast.P_where({ pattern, pred: pred_node }), value) =>
-    if (pattern_matches(env, (pattern, value))) {
+    if (check_pattern_and_define(env, (pattern, value))) {
       let pred = eval(env, pred_node);
 
       switch (pred) {
@@ -190,7 +190,7 @@ and eval_match = (env, value) =>
   | [(pattern, body_node), ...rest] => {
       let scope = new_scope("match", Some(env));
 
-      if (pattern_matches(scope, (pattern, value))) {
+      if (check_pattern_and_define(scope, (pattern, value))) {
         eval(scope, body_node);
       } else {
         eval_match(env, value, rest);
@@ -285,12 +285,20 @@ and eval = env =>
     }
 
   // Bindings
-  | Ast.Let_binding({ name, value: value_node }) => {
+  | Ast.Let_binding({ pattern, value: value_node }) => {
       let value = eval(env, value_node);
 
-      define(env, name, value);
-
-      value;
+      if (check_pattern_and_define(env, (pattern, value))) {
+        value;
+      } else {
+        failwith(
+          Printf.sprintf(
+            "No match for pattern %s of right hand side value: %s",
+            Ast.pattern_to_code(pattern),
+            Value.show_value(value),
+          ),
+        );
+      };
     }
 
   // Control flow
