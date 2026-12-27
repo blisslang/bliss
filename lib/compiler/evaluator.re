@@ -95,12 +95,24 @@ and import_module = (env, path) => {
   };
 }
 
+// Like a match with only one branch, so the value has to fit the pattern
+and destructure_value = (env, pattern, value) =>
+  if (!check_pattern_and_define(env, (pattern, value))) {
+    failwith(
+      Printf.sprintf(
+        "No match for pattern %s of right hand side value: %s",
+        Ast.pattern_to_code(pattern),
+        Value.show_value(value),
+      ),
+    );
+  }
+
 and apply = arg =>
   fun
   | Value.Lambda({ params: [param, ...rest], body: body_nodes, env }) => {
       let scope = new_scope("fn", Some(env));
 
-      define(scope, param, arg);
+      destructure_value(scope, param, arg);
 
       switch (rest) {
       // No more args -> evaluate the function body
@@ -288,17 +300,9 @@ and eval = env =>
   | Ast.Let_binding({ pattern, value: value_node }) => {
       let value = eval(env, value_node);
 
-      if (check_pattern_and_define(env, (pattern, value))) {
-        value;
-      } else {
-        failwith(
-          Printf.sprintf(
-            "No match for pattern %s of right hand side value: %s",
-            Ast.pattern_to_code(pattern),
-            Value.show_value(value),
-          ),
-        );
-      };
+      destructure_value(env, pattern, value);
+
+      value;
     }
 
   // Control flow

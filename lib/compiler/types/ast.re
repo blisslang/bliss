@@ -13,7 +13,7 @@ type node =
   | Do_block({body: list(node)})
   // Functions
   | Lambda({
-      params: list(string),
+      params: list(pattern),
       body: list(node),
     })
   | Func_call({

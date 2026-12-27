@@ -1,7 +1,7 @@
 type value =
   // Functions
   | Lambda({
-      params: list(string),
+      params: list(Ast.pattern),
       body: list(Ast.node),
       env,
     })

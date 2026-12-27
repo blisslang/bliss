@@ -84,9 +84,11 @@ and lower_params = params => {
     | [] => List.rev(acc)
 
     // [...]
-    | [Expr.Symbol(name), ...rest] => aux([name, ...acc], rest)
+    | [pattern_item, ...rest] => {
+        let pattern = lower_pattern(pattern_item);
 
-    | _ => failwith("Lambda parameters must be symbols");
+        aux([pattern, ...acc], rest);
+      };
 
   aux([], params);
 }
