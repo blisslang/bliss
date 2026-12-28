@@ -3,7 +3,5 @@
  (libraries
    containers
    unix
-   grace
-   grace.ansi_renderer
    types
    bliss_lib))

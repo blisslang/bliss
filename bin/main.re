@@ -1,5 +1,6 @@
 open Compiler;
 open Types;
+open Diagnostics;
 
 let () = {
   let file =
