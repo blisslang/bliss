@@ -1,9 +1,9 @@
 open Containers;
 open Types;
 
-let rec parse_until = (closer, items) =>
+let rec parse_until = (opening_loc, closer, items) =>
   fun
-  | [] => failwith("Unclosed list")
+  | [] => Error.fail(opening_loc, "Unclosed list")
 
   | [(token, closing_loc), ...rest] when Stdlib.(==)(token, closer) => (
       List.rev(items),
@@ -13,21 +13,14 @@ let rec parse_until = (closer, items) =>
 
   | tokens => {
       let (expr, rest) = parse_expr(tokens);
-      parse_until(closer, [expr, ...items], rest);
+      parse_until(opening_loc, closer, [expr, ...items], rest);
     }
 
 and parse_list = (opening_loc, closer, wrap, tokens) => {
   let (items, closing_loc, rest) =
-    Location.keep(() => {
-      Location.set(opening_loc);
-      parse_until(closer, [], tokens);
-    });
+    parse_until(opening_loc, closer, [], tokens);
 
-  let loc =
-    Location.{
-      ...opening_loc,
-      stop: closing_loc.stop,
-    };
+  let loc = Location.span([opening_loc, closing_loc]);
 
   (wrap(items, loc), rest);
 }
@@ -38,8 +31,7 @@ and parse_expr =
 
   // Closing
   | [(Token.R_paren | Token.R_bracket, loc), ..._] => {
-      Location.set(loc);
-      failwith("Unexpected closing");
+      Error.fail(loc, "Unexpected closing");
     }
 
   // Opening

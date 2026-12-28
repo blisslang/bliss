@@ -194,7 +194,7 @@ and lower_pipe =
 
 and lower_let_binding = loc =>
   fun
-  | [] => failwith("Malformed let binding")
+  | [] => Error.fail(loc, "Malformed let binding")
 
   // (let pattern value)
   | [pattern_item, value_item] => {
@@ -373,7 +373,7 @@ and lower_match_cond_branch =
       (pattern, body);
     }
 
-  | _ => failwith("Malformed branch in match")
+  | item => Error.fail(Expr.get_loc(item), "Malformed branch in match")
 
 and lower_match_cond = loc =>
   fun
@@ -481,7 +481,7 @@ and lower_intrinsic = (loc, name, arg_items) => {
 // List expr
 and lower_list = loc =>
   fun
-  | [] => failwith("Empty expression")
+  | [] => Error.fail(loc, "Empty expression")
 
   | [head, ...args] =>
     switch (head) {
@@ -517,12 +517,7 @@ and lower_list = loc =>
 and lower_expr =
   fun
   // Expr lists
-  | Expr.List(items, loc) =>
-    Location.keep(() => {
-      Location.set(loc);
-
-      lower_list(loc, items);
-    })
+  | Expr.List(items, loc) => lower_list(loc, items)
 
   // Value lists
   | Expr.Value_list(items, loc) =>
@@ -594,8 +589,7 @@ let check_top_level = body => {
   if (List.exists(is_main, body)) {
     switch (List.find_opt(node => !is_definition(node), body)) {
     | Some({ loc, _ }) =>
-      Location.set(loc);
-      failwith("Only definitions are allowed outside of `(def main)`");
+      Error.fail(loc, "Only definitions are allowed outside of `(def main)`")
 
     | None => ()
     };

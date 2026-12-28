@@ -19,11 +19,19 @@ let () = {
   ) {
   | () => ()
 
+  // Unmarked errors, e.g. "Empty program"
   | exception (Failure(message)) =>
+    flush(stdout);
+
+    Printf.eprintf("ERROR: %s\n", message);
+    exit(1);
+
+  // Errors marked with location, send to Grace for pretty printing
+  | exception (Error.Bliss_error(loc, message)) =>
     // Everything the program has printed should come before the error
     flush(stdout);
 
-    Report.show_error(message);
+    Report.show_error(loc, message);
     exit(1);
   };
 };

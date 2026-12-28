@@ -5,3 +5,11 @@ type expr =
   | String(string, Location.location)
   | Number(float, Location.location)
   | Symbol(string, Location.location);
+
+let get_loc =
+  fun
+  | List(_, loc)
+  | Value_list(_, loc)
+  | String(_, loc)
+  | Number(_, loc)
+  | Symbol(_, loc) => loc;

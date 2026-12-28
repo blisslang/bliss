@@ -11,21 +11,13 @@ let show_location = ({ start, stop, _ }) =>
 // Used by [@deriving bliss_pretty] in the types that have a location
 let doc_location = loc => Bliss_pretty_runtime.Atom(show_location(loc));
 
-// Where we are right now, so we know where something went wrong
-let current = ref(None);
+// From the start of the first one to the end of the last one
+let span = locs => {
+  let first = List.hd(locs);
+  let last = List.hd(List.rev(locs));
 
-// The prelude has no file, so errors in there point at the code that called it
-let set = loc =>
-  if (loc.file != "") {
-    current := Some(loc);
+  {
+    ...first,
+    stop: last.stop,
   };
-
-// Runs something, and then goes back to where we were
-let keep = func => {
-  let previous = current^;
-  let result = func();
-
-  current := previous;
-
-  result;
 };

@@ -137,11 +137,7 @@ and apply_args = callee =>
   fun
   | [] => callee
   | [arg] => apply(arg, callee)
-  | [arg, ...rest] => {
-      let callee = Location.keep(() => apply(arg, callee));
-
-      apply_args(callee, rest);
-    }
+  | [arg, ...rest] => apply_args(apply(arg, callee), rest)
 
 and call = args =>
   fun
@@ -207,7 +203,7 @@ and eval_match = (env, value) =>
       let scope = new_scope("match", Some(env));
 
       if (check_pattern_and_define(scope, (pattern, value))) {
-        eval_last(scope, body_node);
+        eval(scope, body_node);
       } else {
         eval_match(env, value, rest);
       };
@@ -217,7 +213,7 @@ and eval_body = env =>
   fun
   | [] => Value.Unit
 
-  | [node] => eval_last(env, node)
+  | [node] => eval(env, node)
 
   | [node, ...rest] => {
       eval(env, node) |> ignore;
@@ -226,18 +222,13 @@ and eval_body = env =>
     }
 
 // Evaluates a node and then goes back to where we were
-and eval = (env, node) => Location.keep(() => eval_last(env, node))
-
-// When nothing is left to do after the node, so a function can end with calling itself without growing the stack
-and eval_last = (env, { kind, loc }) => {
-  Location.set(loc);
-
+and eval = (env, { kind, loc }) => {
   switch (kind) {
   // Program structure
   | Ast.Program({ body: body_nodes }) => eval_body(env, body_nodes)
 
   | Ast.Import({ path, members }) =>
-    let scope = Location.keep(() => import_module(env, path));
+    let scope = import_module(env, path);
 
     switch (members) {
     | Ast.I_module({ name }) => define_module(env, name, scope)
@@ -314,8 +305,8 @@ and eval_last = (env, { kind, loc }) => {
     let pred = eval(env, pred_node);
 
     switch (pred, else_node) {
-    | (Value.Boolean(true), _) => eval_last(env, then_node)
-    | (Value.Boolean(false), Some(else_node)) => eval_last(env, else_node)
+    | (Value.Boolean(true), _) => eval(env, then_node)
+    | (Value.Boolean(false), Some(else_node)) => eval(env, else_node)
     | (Value.Boolean(false), None) => Value.Unit
 
     | _ => failwith("Predicate in if conditional must be a boolean")

@@ -9,39 +9,58 @@ let rec skip_comment =
 
   | [_, ...rest] => skip_comment(rest);
 
-let read_string = input => {
-  let rec aux = value =>
+let read_string = (file, start, input) => {
+  let rec aux = (pos, value) =>
     fun
-    | [] => failwith("Unterminated string")
+    | [] =>
+      Error.fail(
+        Location.{
+          file,
+          start,
+          stop: start + 1,
+        },
+        "Unterminated string",
+      )
 
     // End of string
     | ['"', ...rest] => (List.rev(value) |> String.of_list, rest)
 
     // Escape sequences
-    | ['\\', ...rest] =>
-      switch (rest) {
-      | [] => failwith("Unterminated escape sequence")
-
-      | [escaped, ...remaining] =>
-        let escape_char =
-          switch (escaped) {
-          | 'n' => '\n'
-          | 't' => '\t'
-          | 'r' => '\r'
-          | '"' => '"'
-          | '\\' => '\\'
-
-          | other =>
-            failwith(Printf.sprintf("Unknown escape sequence `\\%c`", other))
+    | ['\\', ...rest] => {
+        let loc =
+          Location.{
+            file,
+            start: pos,
+            stop: pos + 2,
           };
 
-        aux([escape_char, ...value], remaining);
+        switch (rest) {
+        | [] => Error.fail(loc, "Unterminated escape sequence")
+
+        | [escaped, ...remaining] =>
+          let escape_char =
+            switch (escaped) {
+            | 'n' => '\n'
+            | 't' => '\t'
+            | 'r' => '\r'
+            | '"' => '"'
+            | '\\' => '\\'
+
+            | other =>
+              Error.fail(
+                loc,
+                Printf.sprintf("Unknown escape sequence `\\%c`", other),
+              )
+            };
+
+          aux(pos + 2, [escape_char, ...value], remaining);
+        };
       }
 
     // Regular character
-    | [c, ...rest] => aux([c, ...value], rest);
+    | [c, ...rest] => aux(pos + 1, [c, ...value], rest);
 
-  aux([], input);
+  aux(start + 1, [], input);
 };
 
 let is_boundary = c =>
@@ -59,7 +78,7 @@ let rec read_word = input =>
     ([c, ...word], remaining);
   };
 
-let read_token =
+let read_token = (file, start) =>
   fun
   | [] => failwith("Unexpected end of input")
 
@@ -71,7 +90,7 @@ let read_token =
 
   // Strings
   | ['"', ...rest] => {
-      let (value, remaining) = read_string(rest);
+      let (value, remaining) = read_string(file, start, rest);
 
       (String(value), remaining);
     }
@@ -121,15 +140,7 @@ let rec tokenize_into = (file, start, tokens) =>
 
   // Anything else
   | input => {
-      Location.set(
-        Location.{
-          file,
-          start,
-          stop: start + 1,
-        },
-      );
-
-      let (token, rest) = read_token(input);
+      let (token, rest) = read_token(file, start, input);
       let stop = start + distance_to(input, rest);
 
       let loc =
