@@ -198,7 +198,7 @@ let get_help_text =
 
   | Invalid_function_params => Some("Write it like `(fn [a b] (+ a b))`")
 
-  | Invalid_function_name => Some("Wire it like `(def add [a b] (+ a b))`")
+  | Invalid_function_name => Some("Write it like `(def add [a b] (+ a b))`")
 
   | Else_branch_not_last =>
     Some("Move it to the end, the branches after it would never run")
@@ -234,7 +234,7 @@ let get_help_text =
   | Too_many_format_values(expected, got) =>
     Some(
       sprintf(
-        "It contains %d %s `%%`, but was passed %d %s (use `%%%%` for a literal `%%`)",
+        "Format contains %d %s `%%`, but was passed %d %s (use `%%%%` for a literal `%%`)",
         expected,
         plural(expected, "placeholder"),
         got,

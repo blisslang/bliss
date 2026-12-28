@@ -15,7 +15,7 @@
      (ask secret tries)]
 
     [(= guess secret)
-     (println (string/join " " ["Correct! You got it in" tries "tries."]))]
+     (printlnf "Correct! You got it in % tries." [tries])]
 
     [else
      (println (if (< guess secret) "Too low" "Too high"))

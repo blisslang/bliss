@@ -19,5 +19,5 @@
 (println (= name "Bob")) ; false
 (println (!= nickname nil)) ; false
 
-; join turns everything into text
-(println (string/join " " [name "is" age "years old"])) ; Ada is 36 years old
+; Every % is replaced with the next value in the list
+(printlnf "% is % years old" [name age]) ; Ada is 36 years old

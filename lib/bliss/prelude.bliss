@@ -98,6 +98,9 @@
 
 (mod fmt
   (def show [value] (@fmt/show value))
+
+  ; Every % is replaced with the next value, e.g. (sprintf "% is %" ["Ada" 36])
+  ; Use %% for a literal %
   (def sprintf [format values] (@fmt/sprintf format values))
 
   (def print [value] (@fmt/print (show value)))

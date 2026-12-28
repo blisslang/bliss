@@ -26,6 +26,15 @@
 (println (reverse "bliss")) ; ssilb
 (println (palindrome? "racecar")) ; true
 
+; Every % in a format is replaced with the next value, which can be of any type
+(printlnf "% is %" ["Ada" 36]) ; Ada is 36
+(printlnf "% and %" ["one" [2 3]]) ; one and [2 3]
+(printlnf "%%% done" [50]) ; 50% done, %% is a literal %
+
+; [sprintf] gives you the string instead of printing it
+(let greeting (fmt/sprintf "Hello, %!" ["Bliss"]))
+(println greeting) ; Hello, Bliss!
+
 ; [to-number] gives [nil] if the string isn't a valid number
 (println (+ 1 (string/to-number "41"))) ; 42
 (println (string/to-number "hello")) ; nil

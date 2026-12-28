@@ -28,4 +28,4 @@
 (println (list/fold + 0 numbers)) ; 6
 
 ; each runs a function with every item in the list
-(list/each (fn [n] (println (string/join " " ["Number" n]))) numbers)
+(list/each (fn [n] (printlnf "Number %" [n])) numbers)

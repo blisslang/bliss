@@ -36,7 +36,7 @@
 (println losers) ; [Bob Eve]
 
 (def greet [[name age]]
-  (string/join " " [name "is" age]))
+  (fmt/sprintf "% is %" [name age]))
 
 (println (greet ["Ada" 36])) ; Ada is 36
 (println (list/map (fn [[_ age]] age) [["Ada" 36] ["Bob" 25]])) ; [36 25]

@@ -21,7 +21,7 @@
 
 ; Functions remember where they were made
 (def greeter [greeting]
-  (fn [name] (println (string/join " " [greeting name]))))
+  (fn [name] (printlnf "% %" [greeting name])))
 
 (let say-hello (greeter "Hello"))
 (let say-bye (greeter "Bye"))

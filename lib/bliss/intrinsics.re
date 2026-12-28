@@ -11,8 +11,8 @@ let char_to_string = char => Utf8_string.(of_list([char]) |> to_string);
 
 let idx_value = idx => Value.Number(Float.of_int(idx));
 
-// Splits a format at every %, e.g. "Hi %!" -> ["Hi ", "!"], but %% becomes a normal %
-// Goes through it backwards, so %%% is a value and then a normal %, e.g. 50%
+// Splits a format at every %, e.g. "Hi %!" -> ["Hi ", "!"]
+// Goes through it backwards, so %%% is a value and then a literal %, e.g. 50%
 let split_format = format => {
   let rec aux = (part, parts) =>
     fun

@@ -16,7 +16,7 @@
       (file/write path)))
 
 (def show-task [number task]
-  (println (string/join ". " [number task])))
+  (printlnf "%. %" [number task]))
 
 (def show-tasks [tasks]
   (println "Tasks:")
