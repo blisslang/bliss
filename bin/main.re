@@ -23,7 +23,7 @@ let () = {
     // Everything the program has printed should come before the error
     flush(stdout);
 
-    prerr_endline(Printf.sprintf("ERROR: %s", message));
+    Report.show_error(message);
     exit(1);
   };
 };

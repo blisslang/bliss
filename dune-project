@@ -23,6 +23,7 @@
    ocaml
    (reason (>= 3.18.0))
    containers
+   grace
    ppxlib)
  (tags
   ("add topics" "to describe" your project)))
