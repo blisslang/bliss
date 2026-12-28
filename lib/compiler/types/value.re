@@ -29,6 +29,15 @@ let rec show_value =
   | Number(number) => Printf.sprintf("%.15g", number +. 0.)
   | Unit => "nil";
 
+let describe_value =
+  fun
+  | Lambda(_) => "function"
+  | List(_) => "list"
+  | Boolean(_) => "boolean"
+  | String(_) => "string"
+  | Number(_) => "number"
+  | Unit => "nil";
+
 let rec equal_value = (lhs, rhs) =>
   switch (lhs, rhs) {
   | (List(lhs), List(rhs)) => List.equal(equal_value, lhs, rhs)
@@ -49,11 +58,7 @@ let compare_value = (loc, lhs, rhs) =>
   | _ =>
     Error.fail(
       loc,
-      Printf.sprintf(
-        "`%s` is not comparable to `%s`",
-        show_value(lhs),
-        show_value(rhs),
-      ),
+      Error.Not_comparable(describe_value(lhs), describe_value(rhs)),
     )
   };
 

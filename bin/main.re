@@ -1,6 +1,5 @@
 open Compiler;
 open Types;
-open Diagnostics;
 
 let () = {
   let file =
@@ -24,15 +23,15 @@ let () = {
   | exception (Failure(message)) =>
     flush(stdout);
 
-    Printf.eprintf("ERROR: %s\n", message);
+    Printf.eprintf("error: %s\n", message);
     exit(1);
 
   // Errors marked with location, send to Grace for pretty printing
-  | exception (Error.Bliss_error(loc, message)) =>
+  | exception (Error.Bliss_error(loc, error)) =>
     // Everything the program has printed should come before the error
     flush(stdout);
 
-    Report.show_error(loc, message);
+    Report.show_error(loc, error);
     exit(1);
   };
 };

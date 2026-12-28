@@ -3,12 +3,26 @@ open Types;
 
 let rec parse_until = (opening_loc, closer, items) =>
   fun
-  | [] => Error.fail(opening_loc, "Unclosed list")
+  | [] =>
+    Error.fail(
+      opening_loc,
+      Error.Unclosed_list(Token.token_to_code(closer)),
+    )
 
   | [(token, closing_loc), ...rest] when Stdlib.(==)(token, closer) => (
       List.rev(items),
       closing_loc,
       rest,
+    )
+
+  // A different closing than the one that is needed, e.g. [1 2)
+  | [((Token.R_paren | Token.R_bracket) as token, loc), ..._] =>
+    Error.fail(
+      loc,
+      Error.Wrong_closing(
+        Token.token_to_code(closer),
+        Token.token_to_code(token),
+      ),
     )
 
   | tokens => {
@@ -30,8 +44,8 @@ and parse_expr =
   | [] => failwith("Unexpected end of input")
 
   // Closing
-  | [(Token.R_paren | Token.R_bracket, loc), ..._] => {
-      Error.fail(loc, "Unexpected closing");
+  | [((Token.R_paren | Token.R_bracket) as token, loc), ..._] => {
+      Error.fail(loc, Error.Unexpected_closing(Token.token_to_code(token)));
     }
 
   // Opening

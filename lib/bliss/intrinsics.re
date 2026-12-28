@@ -13,13 +13,20 @@ let idx_value = idx => Value.Number(Float.of_int(idx));
 
 // The apply function calls a bliss function, e.g. the one passed to list/map
 let call = (~apply, loc, name, args) => {
+  // The name without the @, since thats what its called outside of the prelude
+  let public_name = String.drop(1, name);
+
   let is_true = (func, item) =>
     switch (func |> apply([item])) {
     | Value.Boolean(bool) => bool
-    | _ =>
+
+    | value =>
       Error.fail(
         loc,
-        Printf.sprintf("Function passed to `%s` must return a boolean", name),
+        Error.Invalid_intrinsic_result(
+          public_name,
+          Value.describe_value(value),
+        ),
       )
     };
 
@@ -184,12 +191,15 @@ let call = (~apply, loc, name, args) => {
 
     // Control flow
     | ("@panic", [String(message)]) =>
-      Error.fail(loc, Printf.sprintf("Panic: %s", message))
+      Error.fail(loc, Error.Panic(message))
 
     | _ =>
       Error.fail(
         loc,
-        Printf.sprintf("Unknown intrinsic or wrong arguments `%s`", name),
+        Error.Invalid_intrinsic_args(
+          public_name,
+          List.map(Value.describe_value, args),
+        ),
       )
     }
   );

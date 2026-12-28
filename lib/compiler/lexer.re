@@ -19,7 +19,7 @@ let read_string = (file, start, input) => {
           start,
           stop: start + 1,
         },
-        "Unterminated string",
+        Error.Unterminated_string,
       )
 
     // End of string
@@ -35,7 +35,7 @@ let read_string = (file, start, input) => {
           };
 
         switch (rest) {
-        | [] => Error.fail(loc, "Unterminated escape sequence")
+        | [] => Error.fail(loc, Error.Unterminated_string)
 
         | [escaped, ...remaining] =>
           let escape_char =
@@ -46,11 +46,7 @@ let read_string = (file, start, input) => {
             | '"' => '"'
             | '\\' => '\\'
 
-            | other =>
-              Error.fail(
-                loc,
-                Printf.sprintf("Unknown escape sequence `\\%c`", other),
-              )
+            | other => Error.fail(loc, Error.Unknown_escape_sequence(other))
             };
 
           aux(pos + 2, [escape_char, ...value], remaining);

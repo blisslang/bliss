@@ -43,7 +43,7 @@ and lookup = (usage_loc, env, name) =>
 
   | (None, Some(parent)) => lookup(usage_loc, parent, name)
 
-  | _ => Error.fail(usage_loc, Printf.sprintf("Unbound variable `%s`", name))
+  | _ => Error.fail(usage_loc, Error.Variable_not_defined(name))
   }
 
 // The scope of the file the code is in, which is always the one right below the prelude
@@ -70,7 +70,7 @@ and import_module = (path_loc, env, path) => {
     | file => file
 
     | exception (Unix.Unix_error(Unix.ENOENT, _, _)) =>
-      Error.fail(path_loc, Printf.sprintf("Module not found `%s`", path))
+      Error.fail(path_loc, Error.Module_not_found(path, full_path))
     };
 
   switch (Hashtbl.find_opt(imported_modules, file)) {
@@ -78,8 +78,7 @@ and import_module = (path_loc, env, path) => {
   | Some(Some(scope)) => scope
 
   // Started but not finished -> its importing itself
-  | Some(None) =>
-    Error.fail(path_loc, Printf.sprintf("Circular import of `%s`", path))
+  | Some(None) => Error.fail(path_loc, Error.Circular_import(path))
 
   // First time -> do the whole import ordeal
   | None =>
@@ -104,8 +103,7 @@ and destructure_value = (env, pattern, value) =>
   if (!check_pattern_and_define(env, pattern, value)) {
     Error.fail(
       Ast.(pattern.p_loc),
-      Printf.sprintf(
-        "No match for pattern `%s` with value `%s`",
+      Error.Pattern_no_match(
         Ast.pattern_to_code(pattern),
         Value.show_value(value),
       ),
@@ -154,10 +152,9 @@ and apply_args =
     }
 
   | (Value.Lambda(_), args) =>
-    Error.fail(args_loc(args), "Function takes no arguments")
+    Error.fail(args_loc(args), Error.Function_takes_no_args)
 
-  | (_, args) =>
-    Error.fail(args_loc(args), "Too many arguments passed to function")
+  | (_, args) => Error.fail(args_loc(args), Error.Function_too_many_args)
 
 and call_prelude = (loc, args, callee) =>
   switch (call(loc, args, callee)) {
@@ -179,7 +176,8 @@ and call = (loc, args) =>
   // Functions with params -> applies each arg to the function like an arrow, e.g. int -> int -> bool
   | Value.Lambda(_) as callee => apply_args((callee, args))
 
-  | _ => Error.fail(loc, "Only functions can be called")
+  | value =>
+    Error.fail(loc, Error.Not_callable(Value.describe_value(value)))
 
 // Checks if a value fits a pattern and defines the names in it along the way
 and check_pattern_and_define = (env, pattern, value) =>
@@ -213,8 +211,12 @@ and check_pattern_and_define = (env, pattern, value) =>
 
       switch (pred) {
       | Value.Boolean(bool) => bool
-      | _ =>
-        Error.fail(pred_node.loc, "Predicate in `where` must be a boolean")
+
+      | value =>
+        Error.fail(
+          pred_node.loc,
+          Error.Invalid_condition(Value.describe_value(value)),
+        )
       };
     } else {
       false;
@@ -271,11 +273,7 @@ and eval = (env, { kind, loc }) => {
           switch (Hashtbl.find_opt(Value.(scope.vars), member)) {
           | Some(value) => define(env, name, value)
 
-          | None =>
-            Error.fail(
-              member_loc,
-              Printf.sprintf("`%s` has no member `%s`", path, member),
-            )
+          | None => Error.fail(member_loc, Error.No_member(path, member))
           },
         members,
       )
@@ -359,10 +357,10 @@ and eval = (env, { kind, loc }) => {
 
     | (Value.Boolean(false), None) => Value.Unit // false without else -> noop
 
-    | _ =>
+    | (value, _) =>
       Error.fail(
         pred_node.loc,
-        "Predicate in if conditional must be a boolean",
+        Error.Invalid_condition(Value.describe_value(value)),
       )
     };
 

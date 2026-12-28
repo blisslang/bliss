@@ -3,5 +3,4 @@
  (name main)
  (libraries
    compiler
-   types
-   diagnostics))
+   types))

@@ -1,6 +1,0 @@
-(library
- (name diagnostics)
- (libraries
-   types
-   grace
-   grace.ansi_renderer))

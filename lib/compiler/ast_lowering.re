@@ -2,11 +2,15 @@ open Containers;
 open Types;
 
 // Points at the args that are too many, or at everything if there are too few
-let fail_args = (loc, max, items, message) =>
+let fail_args = (loc, name, max, items) =>
   switch (List.drop(max, items)) {
-  | [] => Error.fail(loc, message)
+  | [] => Error.fail(loc, Error.Too_few_args(name))
+
   | extra_args =>
-    Error.fail(Location.span(List.map(Expr.get_loc, extra_args)), message)
+    Error.fail(
+      Location.span(List.map(Expr.get_loc, extra_args)),
+      Error.Too_many_args(name),
+    )
   };
 
 // Special forms
@@ -36,12 +40,10 @@ let rec lower_import_member =
     }
 
   | member_item =>
-    Error.fail(Expr.get_loc(member_item), "Imported members must be symbols")
+    Error.fail(Expr.get_loc(member_item), Error.Invalid_import_member)
 
 and lower_import = loc =>
   fun
-  | [] => Error.fail(loc, "Malformed import")
-
   // (import path/module)
   | [Expr.Symbol(path_string, path_loc)] => {
       let path = lower_symbol(path_loc, path_string);
@@ -102,10 +104,16 @@ and lower_import = loc =>
       };
     }
 
-  | items => fail_args(loc, 2, items, "Wrong number of args for import")
+  // Right number of args but of the wrong kind
+  | [_]
+  | [_, _] => Error.fail(loc, Error.Invalid_import)
+
+  | items => fail_args(loc, "import", 2, items)
 
 and lower_module_def = loc =>
   fun
+  | [] => Error.fail(loc, Error.Too_few_args("mod"))
+
   // (mod name ...)
   | [Expr.Symbol(name_string, name_loc), ...body_items] => {
       let name = lower_symbol(name_loc, name_string);
@@ -121,7 +129,8 @@ and lower_module_def = loc =>
       };
     }
 
-  | _ => Error.fail(loc, "Malformed module definition")
+  | [name_item, ..._] =>
+    Error.fail(Expr.get_loc(name_item), Error.Invalid_module_name)
 
 and lower_do_block = (loc, body_items) => {
   // (do ...)
@@ -135,7 +144,7 @@ and lower_do_block = (loc, body_items) => {
 
 and lower_lambda = loc =>
   fun
-  | [] => Error.fail(loc, "Malformed lambda function")
+  | [] => Error.fail(loc, Error.Too_few_args("fn"))
 
   // (fn [...] (...))
   | [Expr.Value_list(param_items, _), ...body_items] => {
@@ -153,15 +162,12 @@ and lower_lambda = loc =>
     }
 
   | [params_item, ..._] =>
-    Error.fail(
-      Expr.get_loc(params_item),
-      "Function parameters must be encased in `[]`",
-    )
+    Error.fail(Expr.get_loc(params_item), Error.Invalid_function_params)
 
 and lower_def = loc =>
   fun
   | []
-  | [Expr.Symbol(_, _)] => Error.fail(loc, "Malformed function definition")
+  | [Expr.Symbol(_, _)] => Error.fail(loc, Error.Too_few_args("def"))
 
   // (def name [...] (...))
   | [
@@ -206,11 +212,11 @@ and lower_def = loc =>
     }
 
   | [name_item, ..._] =>
-    Error.fail(Expr.get_loc(name_item), "Function name must be a symbol")
+    Error.fail(Expr.get_loc(name_item), Error.Invalid_function_name)
 
 and lower_pipe = loc =>
   fun
-  | [] => Error.fail(loc, "Malformed pipe")
+  | [] => Error.fail(loc, Error.Too_few_args("|>"))
 
   // (|> value f g)
   | [value_item, ...func_items] => {
@@ -236,8 +242,6 @@ and lower_pipe = loc =>
 
 and lower_let_binding = loc =>
   fun
-  | [] => Error.fail(loc, "Malformed let binding")
-
   // (let pattern value)
   | [pattern_item, value_item] => {
       let pattern = lower_pattern(pattern_item);
@@ -253,12 +257,10 @@ and lower_let_binding = loc =>
       };
     }
 
-  | items => fail_args(loc, 2, items, "Wrong number of args for let binding")
+  | items => fail_args(loc, "let", 2, items)
 
 and lower_if_cond = loc =>
   fun
-  | [] => Error.fail(loc, "Malformed if conditional")
-
   // (if (...) then)
   | [pred_item, then_item] => {
       let pred = lower_expr(pred_item);
@@ -292,12 +294,11 @@ and lower_if_cond = loc =>
       };
     }
 
-  | items =>
-    fail_args(loc, 3, items, "Wrong number of args for if conditional")
+  | items => fail_args(loc, "if", 3, items)
 
 and lower_cond = loc =>
   fun
-  | [] => Error.fail(loc, "Malformed conditional")
+  | [] => Error.fail(loc, Error.Too_few_args("cond"))
 
   // [else ...]
   | [Expr.Value_list([Expr.Symbol("else", _), ...body_items], branch_loc)]
@@ -305,10 +306,7 @@ and lower_cond = loc =>
     lower_do_block(branch_loc, body_items)
 
   | [Expr.Value_list([Expr.Symbol("else", _), ..._], branch_loc), _, ..._] =>
-    Error.fail(
-      branch_loc,
-      "Else branch must be the last branch in conditional",
-    )
+    Error.fail(branch_loc, Error.Else_branch_not_last)
 
   // [(...) then]
   | [Expr.Value_list([pred_item, ...body_items], branch_loc), ...rest]
@@ -329,7 +327,7 @@ and lower_cond = loc =>
     }
 
   | [branch_item, ..._] =>
-    Error.fail(Expr.get_loc(branch_item), "Malformed branch in conditional")
+    Error.fail(Expr.get_loc(branch_item), Error.Invalid_cond_branch)
 
 and lower_list_pattern = loc =>
   fun
@@ -350,13 +348,8 @@ and lower_list_pattern = loc =>
   // [... & rest]
   | [Expr.Symbol("&", _), rest_item] => lower_pattern(rest_item)
 
-  | [Expr.Symbol("&", _), ...items] =>
-    fail_args(
-      loc,
-      1,
-      items,
-      "Expected exactly one pattern after `&` in pattern",
-    )
+  | [Expr.Symbol("&", and_loc), ...items] =>
+    fail_args(and_loc, "&", 1, items)
 
   // [head ...]
   | [head_item, ...tail_items] => {
@@ -420,10 +413,7 @@ and lower_pattern =
     }
 
   | Expr.List(_) as expr_item =>
-    Error.fail(
-      Expr.get_loc(expr_item),
-      "Only `(let name pattern)` and `(where pattern predicate)` are allowed in patterns",
-    )
+    Error.fail(Expr.get_loc(expr_item), Error.Invalid_pattern)
 
   // [...]
   | Expr.Value_list(items, list_loc) => lower_list_pattern(list_loc, items)
@@ -459,11 +449,11 @@ and lower_match_cond_branch =
     }
 
   | branch_item =>
-    Error.fail(Expr.get_loc(branch_item), "Malformed branch in match")
+    Error.fail(Expr.get_loc(branch_item), Error.Invalid_match_branch)
 
 and lower_match_cond = loc =>
   fun
-  | [] => Error.fail(loc, "Malformed match conditional")
+  | [] => Error.fail(loc, Error.Too_few_args("match"))
 
   // (match value [pattern ...] ...)
   | [value_item, ...branch_items] => {
@@ -482,7 +472,7 @@ and lower_match_cond = loc =>
 
 and lower_and = loc =>
   fun
-  | [] => Error.fail(loc, "Malformed and")
+  | [] => Error.fail(loc, Error.Too_few_args("and"))
 
   | [item] => lower_expr(item)
 
@@ -511,7 +501,7 @@ and lower_and = loc =>
 
 and lower_or = loc =>
   fun
-  | [] => Error.fail(loc, "Malformed or")
+  | [] => Error.fail(loc, Error.Too_few_args("or"))
 
   | [item] => lower_expr(item)
 
@@ -567,7 +557,7 @@ and lower_intrinsic = (loc, name, arg_items) => {
 // List expr
 and lower_list = loc =>
   fun
-  | [] => Error.fail(loc, "Empty expression")
+  | [] => Error.fail(loc, Error.Empty_function_call)
 
   | [head, ...args] =>
     switch (head) {
@@ -689,10 +679,7 @@ let check_top_level = body => {
   if (List.exists(is_main, body)) {
     switch (List.find_opt(node => !is_definition(node), body)) {
     | Some({ loc: definition_loc, _ }) =>
-      Error.fail(
-        definition_loc,
-        "Only definitions are allowed outside of `(def main)`",
-      )
+      Error.fail(definition_loc, Error.Code_outside_main)
 
     | None => ()
     };
