@@ -39,65 +39,189 @@ type error =
   | Invalid_intrinsic_args(string, list(string))
   | Panic(string);
 
-let to_message =
+let get_error_message =
   fun
   // Lexer
+
   | Unterminated_string => "String is never closed"
+
   | Unknown_escape_sequence(c) =>
     Printf.sprintf("Unknown escape sequence `\\%c`", c)
+
   // Parser
+
   | Unclosed_list(closer) => sprintf("Missing `%s` to close this", closer)
+
   | Wrong_closing(expected, got) =>
     sprintf("Expected `%s` but got `%s`", expected, got)
+
   | Unexpected_closing(got) => sprintf("Nothing to close with this `%s`", got)
+
   // Ast lowering
+
   | Too_few_args(name) => sprintf("Too few arguments passed to `%s`", name)
+
   | Too_many_args(name) => sprintf("Too many arguments passed to `%s`", name)
+
   | Invalid_import => "Invalid import"
+
   | Invalid_import_member => "Only names can be imported"
+
   | Invalid_module_name => "Invalid module name"
+
   | Invalid_function_params => "Function parameters must be in `[]`"
+
   | Invalid_function_name => "Invalid function name"
+
   | Else_branch_not_last => "`else` must be the last branch in `cond`"
+
   | Invalid_cond_branch => "Invalid branch in `cond`"
+
   | Invalid_pattern => "Invalid pattern"
+
   | Invalid_match_branch => "Invalid branch in `match`"
+
   | Empty_function_call => "There is nothing to call in `()`"
+
   | Code_outside_main => "Only definitions are allowed outside `main`"
+
   // Evaluator
+
   | Variable_not_defined(name) =>
     sprintf("Variable `%s` is not defined", name)
+
   | Module_not_found(name, _) => sprintf("Could not find module `%s`", name)
+
   | Circular_import(name) => sprintf("Circular import of module `%s`", name)
+
   | Pattern_no_match(pattern, value) =>
     sprintf("Value `%s` does not match the pattern `%s`", value, pattern)
+
   | Function_takes_no_args => "Function takes no arguments"
+
   | Function_too_many_args => "Too many arguments passed to function"
+
   | Not_callable(value) =>
     sprintf("Only functions can be called, not `%s`", value)
+
   | Invalid_condition(value) =>
     sprintf("Condition must be `boolean`, not `%s`", value)
+
   | No_member(module_name, member) =>
     sprintf("Module `%s` has no member `%s`", module_name, member)
+
   // Value
+
   | Not_comparable(lhs, rhs) =>
     sprintf("Cannot compare `%s` with `%s`", lhs, rhs)
+
   | Invalid_intrinsic_result(name, value) =>
     sprintf(
       "Function passed to `%s` must return `boolean`, not `%s`",
       name,
       value,
     )
+
   | Invalid_intrinsic_args(name, args) =>
     sprintf(
       "Function `%s` cannot be used with `%s`",
       name,
       String.concat("` and `", args),
     )
+
   | Panic(message) => sprintf("Panic: %s", message);
 
-let to_help =
+let get_help_text =
   fun
+  | Unknown_escape_sequence(_) =>
+    Some("Use `\\n`, `\\t`, `\\r`, `\\\"` or `\\\\`")
+
+  | Too_few_args("import")
+  | Too_many_args("import") =>
+    Some("Write it like `(import lib/shapes [circle square])`")
+
+  | Too_few_args("mod")
+  | Too_many_args("mod") =>
+    Some("Write it like `(mod shapes (def square [side] (* side side)))`")
+
+  | Too_few_args("fn")
+  | Too_many_args("fn") => Some("Write it like `(fn [a b] (+ a b))`")
+
+  | Too_few_args("def")
+  | Too_many_args("def") => Some("Write it like `(def add [a b] (+ a b))`")
+
+  | Too_few_args("|>")
+  | Too_many_args("|>") =>
+    Some("Write it like `(|> \"hello\" string/to-upper println)`")
+
+  | Too_few_args("let")
+  | Too_many_args("let") => Some("Write it like `(let age 36)`")
+
+  | Too_few_args("if")
+  | Too_many_args("if") =>
+    Some("Write it like `(if (> age 17) \"adult\" \"child\")`")
+
+  | Too_few_args("cond")
+  | Too_many_args("cond") =>
+    Some("Write it like `(cond [(> age 17) \"adult\"] [else \"child\"])`")
+
+  | Too_few_args("match")
+  | Too_many_args("match") =>
+    Some("Write it like `(match n [0 \"zero\"] [_ \"something else\"])`")
+
+  | Too_few_args("&")
+  | Too_many_args("&") => Some("Write it like `[first & rest]`")
+
+  | Too_few_args("and")
+  | Too_many_args("and") =>
+    Some("Write it like `(and (> age 12) (< age 20))`")
+
+  | Too_few_args("or")
+  | Too_many_args("or") => Some("Write it like `(or (< age 13) (> age 19))`")
+
+  | Invalid_import =>
+    Some("Write it like `(import lib/shapes [circle square])`")
+
+  | Invalid_import_member =>
+    Some("Use `(let circle round)` to give a member another name")
+
+  | Invalid_module_name =>
+    Some("Write it like `(mod shapes (def square [side] (* side side)))`")
+
+  | Invalid_function_params => Some("Write it like `(fn [a b] (+ a b))`")
+
+  | Invalid_function_name => Some("Wire it like `(def add [a b] (+ a b))`")
+
+  | Else_branch_not_last =>
+    Some("Move it to the end, the branches after it would never run")
+
+  | Invalid_cond_branch =>
+    Some("Write it like `[(> age 17) \"adult\"]` or `[else \"child\"]`")
+
+  | Invalid_pattern =>
+    Some(
+      "Only `(let name pattern)` and `(where pattern condition)` can be used in patterns",
+    )
+
+  | Invalid_match_branch =>
+    Some("Write it like `[0 \"zero\"]` or `[_ \"something else\"]`")
+
+  | Code_outside_main =>
+    Some(
+      "Either move it into `main`, or remove `main` and write everything top-level",
+    )
+
+  | Invalid_condition(_) =>
+    Some("Compare it with something, like `(> count 0)`")
+
+  | Module_not_found(_, path) =>
+    Some(sprintf("Looked for it at `%s`", path))
+
+  | Circular_import(_) =>
+    Some(
+      "Files cannot import each other, move shared logic into its own module",
+    )
+
   | _ => None;
 
 exception Bliss_error(Location.location, error);
