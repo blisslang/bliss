@@ -59,21 +59,22 @@ and import_module = (path_loc, env, path) => {
   // The path starts from the folder of the file with the import
   let folder = Filename.dirname(Value.(importer.name));
 
-  let full_path =
+  let file =
     Filename.concat(
       folder,
       Printf.sprintf("%s%s", path, Constants.source_file_ext),
     );
 
-  let file =
-    switch (Unix.realpath(full_path)) {
-    | file => file
+  // The same file can be written in different ways, so the real path is used to find it in the table
+  let real_path =
+    switch (Unix.realpath(file)) {
+    | real_path => real_path
 
     | exception (Unix.Unix_error(Unix.ENOENT, _, _)) =>
-      Error.fail(path_loc, Error.Module_not_found(path, full_path))
+      Error.fail(path_loc, Error.Module_not_found(path, file))
     };
 
-  switch (Hashtbl.find_opt(imported_modules, file)) {
+  switch (Hashtbl.find_opt(imported_modules, real_path)) {
   // Already imported -> reuse the scope
   | Some(Some(scope)) => scope
 
@@ -85,14 +86,14 @@ and import_module = (path_loc, env, path) => {
     let code = In_channel.(with_open_text(file, input_all));
     let scope = new_scope(file, Value.(importer.parent));
 
-    Hashtbl.replace(imported_modules, file, None);
+    Hashtbl.replace(imported_modules, real_path, None);
 
     let module_ = Pipeline.compile(file, code);
     eval(scope, module_) |> ignore;
 
     // We only set the scope in the imports table after the eval of the module is fully done
     // This is so its None while evaling the module, to catch potential circular imports, etc.
-    Hashtbl.replace(imported_modules, file, Some(scope));
+    Hashtbl.replace(imported_modules, real_path, Some(scope));
 
     scope;
   };
@@ -401,7 +402,7 @@ let run_program = (file, program, prelude_scope) => {
   // The scope is named after its file path, just like imported files, for resolving import paths
   let global_scope = new_scope(file, Some(prelude_scope));
 
-  Hashtbl.replace(imported_modules, file, None);
+  Hashtbl.replace(imported_modules, Unix.realpath(file), None);
 
   // User program
   eval(global_scope, program) |> ignore;
@@ -418,5 +419,5 @@ let run = (~debug as is_debug=false, file, program) => {
 
   debug := is_debug;
 
-  run_program(Unix.realpath(file), program, prelude_scope);
+  run_program(file, program, prelude_scope);
 };
