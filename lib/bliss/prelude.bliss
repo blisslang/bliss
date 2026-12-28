@@ -104,7 +104,7 @@
   (def println [value] (@fmt/print (string/concat (show value) "\n")))
 
   (def printf [format values] (print (sprintf format values)))
-  (def printfln [format values] (println (sprintf format values))))
+  (def printlnf [format values] (println (sprintf format values))))
 
 (mod io
   ; nil when there is nothing more to read
