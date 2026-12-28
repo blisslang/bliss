@@ -50,12 +50,12 @@ let get_error_message =
 
   // Parser
 
-  | Unclosed_list(closer) => sprintf("Missing `%s` to close this", closer)
+  | Unclosed_list(closer) => sprintf("Missing closing `%s`", closer)
 
   | Wrong_closing(expected, got) =>
     sprintf("Expected `%s` but got `%s`", expected, got)
 
-  | Unexpected_closing(got) => sprintf("Nothing to close with this `%s`", got)
+  | Unexpected_closing(got) => sprintf("Nothing to close with `%s`", got)
 
   // Ast lowering
 
