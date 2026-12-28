@@ -37,6 +37,7 @@ type error =
   // Intrinsics
   | Invalid_intrinsic_result(string, string)
   | Invalid_intrinsic_args(string, list(string))
+  | Mismatched_format_count(int, int)
   | Panic(string);
 
 let get_error_message =
@@ -127,6 +128,13 @@ let get_error_message =
       "Function `%s` cannot be used with `%s`",
       name,
       String.concat("` and `", args),
+    )
+
+  | Mismatched_format_count(expected_count, got_count) =>
+    sprintf(
+      "Format string has %d placeholders `{}`, but was passed %d values",
+      expected_count,
+      got_count,
     )
 
   | Panic(message) => sprintf("Panic: %s", message);

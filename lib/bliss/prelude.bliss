@@ -98,9 +98,13 @@
 
 (mod fmt
   (def show [value] (@fmt/show value))
+  (def sprintf [format values] (@fmt/sprintf format values))
 
   (def print [value] (@fmt/print (show value)))
-  (def println [value] (@fmt/print (string/concat (show value) "\n"))))
+  (def println [value] (@fmt/print (string/concat (show value) "\n")))
+
+  (def printf [format values] (print (sprintf format values)))
+  (def printfln [format values] (println (sprintf format values))))
 
 (mod io
   ; nil when there is nothing more to read
@@ -131,8 +135,7 @@
 (def <= [lhs rhs] (not (> lhs rhs)))
 (def >= [lhs rhs] (not (< lhs rhs)))
 
-; Formatting
-(let show fmt/show)
+; Printing
 (let println fmt/println)
 
 ; Control flow

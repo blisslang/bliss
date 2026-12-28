@@ -11,6 +11,15 @@ let char_to_string = char => Utf8_string.(of_list([char]) |> to_string);
 
 let idx_value = idx => Value.Number(Float.of_int(idx));
 
+// Puts a value between every part, e.g. ["Hi ", "!"] and ["Ada"] -> "Hi Ada!"
+let rec fill_format = (parts, values) =>
+  switch (parts, values) {
+  | ([part, ...parts], [value, ...values]) =>
+    part ++ Value.show_value(value) ++ fill_format(parts, values)
+
+  | (parts, _) => String.concat("", parts)
+  };
+
 // The apply function calls a bliss function, e.g. the one passed to list/map
 let call = (~apply, loc, name, args) => {
   // The name without the @, since thats what its called outside of the prelude
@@ -173,6 +182,20 @@ let call = (~apply, loc, name, args) => {
     | ("@fmt/print", [String(text)]) =>
       print_string(text);
       Unit;
+    | ("@fmt/sprintf", [String(text), List(values)]) =>
+      let parts = String.split(~by="{}", text);
+
+      let expected_count = List.length(parts) - 1;
+      let got_count = List.length(values);
+
+      if (expected_count != got_count) {
+        Error.fail(
+          loc,
+          Error.Mismatched_format_count(expected_count, got_count),
+        );
+      };
+
+      String(fill_format(parts, values));
 
     // I/O
     | ("@io/read-line", []) =>
