@@ -41,13 +41,14 @@ let rec equal_value = (lhs, rhs) =>
   | _ => false
   };
 
-let compare_value = (lhs, rhs) =>
+let compare_value = (loc, lhs, rhs) =>
   switch (lhs, rhs) {
   | (Number(lhs), Number(rhs)) => Float.compare(lhs, rhs)
   | (String(lhs), String(rhs)) => String.compare(lhs, rhs)
 
   | _ =>
-    failwith(
+    Error.fail(
+      loc,
       Printf.sprintf(
         "`%s` is not comparable to `%s`",
         show_value(lhs),

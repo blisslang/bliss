@@ -12,12 +12,13 @@ let char_to_string = char => Utf8_string.(of_list([char]) |> to_string);
 let idx_value = idx => Value.Number(Float.of_int(idx));
 
 // The apply function calls a bliss function, e.g. the one passed to list/map
-let call = (~apply, name, args) => {
+let call = (~apply, loc, name, args) => {
   let is_true = (func, item) =>
     switch (func |> apply([item])) {
     | Value.Boolean(bool) => bool
     | _ =>
-      failwith(
+      Error.fail(
+        loc,
         Printf.sprintf("Function passed to `%s` must return a boolean", name),
       )
     };
@@ -48,7 +49,7 @@ let call = (~apply, name, args) => {
 
     // Comparisons
     | ("@=", [lhs, rhs]) => Boolean(equal_value(lhs, rhs))
-    | ("@<", [lhs, rhs]) => Boolean(compare_value(lhs, rhs) < 0)
+    | ("@<", [lhs, rhs]) => Boolean(compare_value(loc, lhs, rhs) < 0)
 
     // Lists
     | ("@list/length", [List(items)]) =>
@@ -111,12 +112,12 @@ let call = (~apply, name, args) => {
     | ("@list/concat", [List(lhs), List(rhs)]) => List(lhs @ rhs)
     | ("@list/reverse", [List(items)]) => List(List.rev(items))
     | ("@list/sort", [List(items)]) =>
-      List(List.stable_sort(compare_value, items))
+      List(List.stable_sort(compare_value(loc), items))
     | ("@list/sort-by", [func, List(items)]) =>
       List(
         List.map(item => (func |> apply([item]), item), items)
         |> List.stable_sort(((lhs, _), (rhs, _)) =>
-             compare_value(lhs, rhs)
+             compare_value(loc, lhs, rhs)
            )
         |> List.map(snd),
       )
@@ -182,10 +183,12 @@ let call = (~apply, name, args) => {
     | ("@file/exists?", [String(path)]) => Boolean(Sys.file_exists(path))
 
     // Control flow
-    | ("@panic", [String(message)]) => failwith(message)
+    | ("@panic", [String(message)]) =>
+      Error.fail(loc, Printf.sprintf("Panic: %s", message))
 
     | _ =>
-      failwith(
+      Error.fail(
+        loc,
         Printf.sprintf("Unknown intrinsic or wrong arguments `%s`", name),
       )
     }

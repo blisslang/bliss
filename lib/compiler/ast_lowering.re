@@ -1,35 +1,51 @@
 open Containers;
 open Types;
 
+// Points at the args that are too many, or at everything if there are too few
+let fail_args = (loc, max, items, message) =>
+  switch (List.drop(max, items)) {
+  | [] => Error.fail(loc, message)
+  | extra_args =>
+    Error.fail(Location.span(List.map(Expr.get_loc, extra_args)), message)
+  };
+
 // Special forms
 
 let rec lower_import_member =
   fun
   // member
-  | Expr.Symbol(member, _) => (member, member)
+  | Expr.Symbol(member_string, member_loc) => {
+      let member = lower_symbol(member_loc, member_string);
+
+      (member, member);
+    }
 
   // (let name member)
   | Expr.List(
       [
         Expr.Symbol("let", _),
-        Expr.Symbol(name, _),
-        Expr.Symbol(member, _),
+        Expr.Symbol(name_string, name_loc),
+        Expr.Symbol(member_string, member_loc),
       ],
       _,
-    ) => (
-      member,
-      name,
-    )
+    ) => {
+      let name = lower_symbol(name_loc, name_string);
+      let member = lower_symbol(member_loc, member_string);
 
-  | _ => failwith("Imported members must be symbols")
+      (member, name);
+    }
+
+  | member_item =>
+    Error.fail(Expr.get_loc(member_item), "Imported members must be symbols")
 
 and lower_import = loc =>
   fun
-  | [] => failwith("Malformed import")
+  | [] => Error.fail(loc, "Malformed import")
 
   // (import path/module)
-  | [Expr.Symbol(path, _)] => {
-      let name = Filename.basename(path);
+  | [Expr.Symbol(path_string, path_loc)] => {
+      let path = lower_symbol(path_loc, path_string);
+      let name = lower_symbol(path_loc, Filename.basename(path_string));
 
       Ast.{
         kind:
@@ -42,30 +58,38 @@ and lower_import = loc =>
     }
 
   // (import path/module *)
-  | [Expr.Symbol(path, _), Expr.Symbol(s, _)]
-      when String.equal(s, Constants.import_all_wildcard) =>
-    Ast.{
-      kind:
-        Ast.Import({
-          path,
-          members: Ast.I_all,
-        }),
-      loc,
+  | [Expr.Symbol(path_string, path_loc), Expr.Symbol(s, _)]
+      when String.equal(s, Constants.import_all_wildcard) => {
+      let path = lower_symbol(path_loc, path_string);
+
+      Ast.{
+        kind:
+          Ast.Import({
+            path,
+            members: Ast.I_all,
+          }),
+        loc,
+      };
     }
 
   // (import path/module name)
-  | [Expr.Symbol(path, _), Expr.Symbol(name, _)] =>
-    Ast.{
-      kind:
-        Ast.Import({
-          path,
-          members: Ast.I_module({ name: name }),
-        }),
-      loc,
+  | [Expr.Symbol(path_string, path_loc), Expr.Symbol(name_string, name_loc)] => {
+      let path = lower_symbol(path_loc, path_string);
+      let name = lower_symbol(name_loc, name_string);
+
+      Ast.{
+        kind:
+          Ast.Import({
+            path,
+            members: Ast.I_module({ name: name }),
+          }),
+        loc,
+      };
     }
 
   // (import path/module [member1 member2 ...])
-  | [Expr.Symbol(path, _), Expr.Value_list(member_items, _)] => {
+  | [Expr.Symbol(path_string, path_loc), Expr.Value_list(member_items, _)] => {
+      let path = lower_symbol(path_loc, path_string);
       let members = List.map(lower_import_member, member_items);
 
       Ast.{
@@ -78,12 +102,13 @@ and lower_import = loc =>
       };
     }
 
-  | _ => failwith("Wrong number of args for import")
+  | items => fail_args(loc, 2, items, "Wrong number of args for import")
 
 and lower_module_def = loc =>
   fun
   // (mod name ...)
-  | [Expr.Symbol(name, _), ...body_items] => {
+  | [Expr.Symbol(name_string, name_loc), ...body_items] => {
+      let name = lower_symbol(name_loc, name_string);
       let body = lower_body(body_items);
 
       Ast.{
@@ -96,7 +121,7 @@ and lower_module_def = loc =>
       };
     }
 
-  | _ => failwith("Malformed module definition")
+  | _ => Error.fail(loc, "Malformed module definition")
 
 and lower_do_block = (loc, body_items) => {
   // (do ...)
@@ -110,7 +135,7 @@ and lower_do_block = (loc, body_items) => {
 
 and lower_lambda = loc =>
   fun
-  | [] => failwith("Malformed lambda function")
+  | [] => Error.fail(loc, "Malformed lambda function")
 
   // (fn [...] (...))
   | [Expr.Value_list(param_items, _), ...body_items] => {
@@ -127,22 +152,34 @@ and lower_lambda = loc =>
       };
     }
 
-  | _ => failwith("Wrong number of args for lambda function")
+  | [params_item, ..._] =>
+    Error.fail(
+      Expr.get_loc(params_item),
+      "Function parameters must be encased in `[]`",
+    )
 
 and lower_def = loc =>
   fun
   | []
-  | [Expr.Symbol(_, _)] => failwith("Malformed function definition")
+  | [Expr.Symbol(_, _)] => Error.fail(loc, "Malformed function definition")
 
   // (def name [...] (...))
-  | [Expr.Symbol(name, _), Expr.Value_list(_) as param_item, ...body_items]
+  | [
+      Expr.Symbol(name, name_loc),
+      Expr.Value_list(_) as param_item,
+      ...body_items,
+    ]
       when !List.is_empty(body_items) => {
       let value = lower_lambda(loc, [param_item, ...body_items]);
 
       Ast.{
         kind:
           Ast.Let_binding({
-            pattern: Ast.P_named_value({ name: name }),
+            pattern:
+              Ast.{
+                p_kind: Ast.P_named_value({ name: name }),
+                p_loc: name_loc,
+              },
             value,
           }),
         loc,
@@ -150,25 +187,30 @@ and lower_def = loc =>
     }
 
   // (def name (...))
-  | [Expr.Symbol(name, _), ...body_items] => {
+  | [Expr.Symbol(name, name_loc), ...body_items] => {
       let value =
         lower_lambda(loc, [Expr.Value_list([], loc), ...body_items]);
 
       Ast.{
         kind:
           Ast.Let_binding({
-            pattern: Ast.P_named_value({ name: name }),
+            pattern:
+              Ast.{
+                p_kind: Ast.P_named_value({ name: name }),
+                p_loc: name_loc,
+              },
             value,
           }),
         loc,
       };
     }
 
-  | _ => failwith("Function name must be a symbol")
+  | [name_item, ..._] =>
+    Error.fail(Expr.get_loc(name_item), "Function name must be a symbol")
 
-and lower_pipe =
+and lower_pipe = loc =>
   fun
-  | [] => failwith("Malformed pipe")
+  | [] => Error.fail(loc, "Malformed pipe")
 
   // (|> value f g)
   | [value_item, ...func_items] => {
@@ -211,11 +253,11 @@ and lower_let_binding = loc =>
       };
     }
 
-  | _ => failwith("Wrong number of args for let binding")
+  | items => fail_args(loc, 2, items, "Wrong number of args for let binding")
 
 and lower_if_cond = loc =>
   fun
-  | [] => failwith("Malformed if conditional")
+  | [] => Error.fail(loc, "Malformed if conditional")
 
   // (if (...) then)
   | [pred_item, then_item] => {
@@ -250,26 +292,30 @@ and lower_if_cond = loc =>
       };
     }
 
-  | _ => failwith("Wrong number of args for if conditional")
+  | items =>
+    fail_args(loc, 3, items, "Wrong number of args for if conditional")
 
-and lower_cond =
+and lower_cond = loc =>
   fun
-  | [] => failwith("Malformed conditional")
+  | [] => Error.fail(loc, "Malformed conditional")
 
   // [else ...]
   | [Expr.Value_list([Expr.Symbol("else", _), ...body_items], branch_loc)]
       when !List.is_empty(body_items) =>
     lower_do_block(branch_loc, body_items)
 
-  | [Expr.Value_list([Expr.Symbol("else", _), ..._], _), _, ..._] =>
-    failwith("Else must be the last branch in conditional")
+  | [Expr.Value_list([Expr.Symbol("else", _), ..._], branch_loc), _, ..._] =>
+    Error.fail(
+      branch_loc,
+      "Else branch must be the last branch in conditional",
+    )
 
   // [(...) then]
   | [Expr.Value_list([pred_item, ...body_items], branch_loc), ...rest]
       when !List.is_empty(body_items) => {
       let pred = lower_expr(pred_item);
       let then_ = lower_do_block(branch_loc, body_items);
-      let else_ = List.is_empty(rest) ? None : Some(lower_cond(rest));
+      let else_ = List.is_empty(rest) ? None : Some(lower_cond(loc, rest));
 
       Ast.{
         kind:
@@ -282,69 +328,101 @@ and lower_cond =
       };
     }
 
-  | _ => failwith("Malformed branch in conditional")
+  | [branch_item, ..._] =>
+    Error.fail(Expr.get_loc(branch_item), "Malformed branch in conditional")
 
 and lower_list_pattern = loc =>
   fun
   // []
   | [] =>
-    Ast.P_literal({
-      value:
-        Ast.{
-          kind: Ast.List_literal({ value: [] }),
-          loc,
-        },
-    })
+    Ast.{
+      p_kind:
+        Ast.P_literal({
+          value:
+            Ast.{
+              kind: Ast.List_literal({ value: [] }),
+              loc,
+            },
+        }),
+      p_loc: loc,
+    }
 
   // [... & rest]
   | [Expr.Symbol("&", _), rest_item] => lower_pattern(rest_item)
 
-  | [Expr.Symbol("&", _), ..._] =>
-    failwith("Expected exactly one pattern after `&` in pattern")
+  | [Expr.Symbol("&", _), ...items] =>
+    fail_args(
+      loc,
+      1,
+      items,
+      "Expected exactly one pattern after `&` in pattern",
+    )
 
   // [head ...]
   | [head_item, ...tail_items] => {
       let head = lower_pattern(head_item);
       let tail = lower_list_pattern(loc, tail_items);
 
-      Ast.P_head_tail({
-        head,
-        tail,
-      });
+      Ast.{
+        p_kind:
+          Ast.P_head_tail({
+            head,
+            tail,
+          }),
+        p_loc: loc,
+      };
     }
 
 and lower_pattern =
   fun
   // _
-  | Expr.Symbol(symbol, _) when String.equal(symbol, Constants.wildcard) => Ast.P_wildcard
+  | Expr.Symbol(symbol, loc) when String.equal(symbol, Constants.wildcard) =>
+    Ast.{
+      p_kind: Ast.P_wildcard,
+      p_loc: loc,
+    }
 
   // (let name pattern)
   | Expr.List(
-      [Expr.Symbol("let", _), Expr.Symbol(name, _), pattern_item],
-      _,
+      [
+        Expr.Symbol("let", _),
+        Expr.Symbol(name_string, name_loc),
+        pattern_item,
+      ],
+      loc,
     ) => {
+      let name = lower_symbol(name_loc, name_string);
       let pattern = lower_pattern(pattern_item);
 
-      Ast.P_let_binding({
-        name,
-        pattern,
-      });
+      Ast.{
+        p_kind:
+          Ast.P_let_binding({
+            name,
+            pattern,
+          }),
+        p_loc: loc,
+      };
     }
 
   // (where pattern (...))
-  | Expr.List([Expr.Symbol("where", _), pattern_item, pred_item], _) => {
+  | Expr.List([Expr.Symbol("where", _), pattern_item, pred_item], loc) => {
       let pattern = lower_pattern(pattern_item);
       let pred = lower_expr(pred_item);
 
-      Ast.P_where({
-        pattern,
-        pred,
-      });
+      Ast.{
+        p_kind:
+          Ast.P_where({
+            pattern,
+            pred,
+          }),
+        p_loc: loc,
+      };
     }
 
-  | Expr.List(_) =>
-    failwith(
-      "Only `(let name pattern)` and `(where pattern predicate)` are allowed in pattern",
+  | Expr.List(_) as expr_item =>
+    Error.fail(
+      Expr.get_loc(expr_item),
+      "Only `(let name pattern)` and `(where pattern predicate)` are allowed in patterns",
     )
 
   // [...]
@@ -356,11 +434,18 @@ and lower_pattern =
     ) as value_item => {
       let value = lower_expr(value_item);
 
-      Ast.P_literal({ value: value });
+      Ast.{
+        p_kind: Ast.P_literal({ value: value }),
+        p_loc: Expr.get_loc(value_item),
+      };
     }
 
   // name
-  | Expr.Symbol(name, _) => Ast.P_named_value({ name: name })
+  | Expr.Symbol(name, loc) =>
+    Ast.{
+      p_kind: Ast.P_named_value({ name: name }),
+      p_loc: loc,
+    }
 
 and lower_match_cond_branch =
   fun
@@ -373,11 +458,12 @@ and lower_match_cond_branch =
       (pattern, body);
     }
 
-  | item => Error.fail(Expr.get_loc(item), "Malformed branch in match")
+  | branch_item =>
+    Error.fail(Expr.get_loc(branch_item), "Malformed branch in match")
 
 and lower_match_cond = loc =>
   fun
-  | [] => failwith("Malformed match conditional")
+  | [] => Error.fail(loc, "Malformed match conditional")
 
   // (match value [pattern ...] ...)
   | [value_item, ...branch_items] => {
@@ -396,7 +482,7 @@ and lower_match_cond = loc =>
 
 and lower_and = loc =>
   fun
-  | [] => failwith("Malformed and")
+  | [] => Error.fail(loc, "Malformed and")
 
   | [item] => lower_expr(item)
 
@@ -425,7 +511,7 @@ and lower_and = loc =>
 
 and lower_or = loc =>
   fun
-  | [] => failwith("Malformed or")
+  | [] => Error.fail(loc, "Malformed or")
 
   | [item] => lower_expr(item)
 
@@ -493,22 +579,25 @@ and lower_list = loc =>
     // Functions
     | Expr.Symbol("fn", _) => lower_lambda(loc, args)
     | Expr.Symbol("def", _) => lower_def(loc, args)
-    | Expr.Symbol("|>", _) => lower_pipe(args)
+    | Expr.Symbol("|>", _) => lower_pipe(loc, args)
 
     // Variables
     | Expr.Symbol("let", _) => lower_let_binding(loc, args)
 
     // Control flow
     | Expr.Symbol("if", _) => lower_if_cond(loc, args)
-    | Expr.Symbol("cond", _) => lower_cond(args)
+    | Expr.Symbol("cond", _) => lower_cond(loc, args)
     | Expr.Symbol("match", _) => lower_match_cond(loc, args)
     | Expr.Symbol("and", _) => lower_and(loc, args)
     | Expr.Symbol("or", _) => lower_or(loc, args)
 
     // Intrinsics
-    | Expr.Symbol(name, _)
-        when String.starts_with(~prefix=Constants.intrinsic_prefix, name) =>
-      lower_intrinsic(loc, name, args)
+    | Expr.Symbol(name_string, _)
+        when
+          String.starts_with(~prefix=Constants.intrinsic_prefix, name_string) =>
+      let name = lower_symbol(loc, name_string);
+
+      lower_intrinsic(loc, name, args);
 
     | _ => lower_func_call(loc, head, args)
     }
@@ -562,6 +651,13 @@ and lower_expr =
       loc,
     }
 
+// String with location
+and lower_symbol = (loc, name) =>
+  Ast.{
+    s_name: name,
+    s_loc: loc,
+  }
+
 // List of exprs
 and lower_body = items => List.map(lower_expr, items);
 
@@ -572,7 +668,11 @@ let check_top_level = body => {
   let is_main =
     fun
     | Ast.{
-        kind: Ast.Let_binding({ pattern: Ast.P_named_value({ name }), _ }),
+        kind:
+          Ast.Let_binding({
+            pattern: Ast.{ p_kind: Ast.P_named_value({ name }), _ },
+            _,
+          }),
         _,
       }
         when String.equal(name, Constants.entrypoint) =>
@@ -588,8 +688,11 @@ let check_top_level = body => {
 
   if (List.exists(is_main, body)) {
     switch (List.find_opt(node => !is_definition(node), body)) {
-    | Some({ loc, _ }) =>
-      Error.fail(loc, "Only definitions are allowed outside of `(def main)`")
+    | Some({ loc: definition_loc, _ }) =>
+      Error.fail(
+        definition_loc,
+        "Only definitions are allowed outside of `(def main)`",
+      )
 
     | None => ()
     };
@@ -615,6 +718,7 @@ let lower_program =
       };
     }
 
+  // Only possible if the parser itself fails, cant ever be reached in a real user program
   | _ => failwith("Malformed program");
 
 let lower = syntax => lower_program(syntax);

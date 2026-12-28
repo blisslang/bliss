@@ -8,11 +8,11 @@ and node_kind =
   // Program structure
   | Program({body: list(node)})
   | Import({
-      path: string,
+      path: symbol,
       members: import_members,
     })
   | Module_def({
-      name: string,
+      name: symbol,
       body: list(node),
     })
   | Do_block({body: list(node)})
@@ -26,7 +26,7 @@ and node_kind =
       args: list(node),
     })
   | Intrinsic_func({
-      name: string,
+      name: symbol,
       args: list(node),
     })
   // Bindings
@@ -54,7 +54,12 @@ and node_kind =
   | Boolean({value: bool})
   | Unit
 
-and pattern =
+and pattern = {
+  p_kind: pattern_kind,
+  p_loc: Location.location,
+}
+
+and pattern_kind =
   // _
   | P_wildcard
   // name
@@ -68,7 +73,7 @@ and pattern =
     })
   // (let name pattern)
   | P_let_binding({
-      name: string,
+      name: symbol,
       pattern,
     })
   // (where pattern pred)
@@ -79,15 +84,21 @@ and pattern =
 
 and import_members =
   // utils/name
-  | I_module({name: string})
+  | I_module({name: symbol})
   // [name name]
-  | I_selected({members: list((string, string))})
+  | I_selected({members: list((symbol, symbol))})
   // *
-  | I_all;
+  | I_all
+
+// A name in the code and where it is, e.g. the path in an import
+and symbol = {
+  s_name: string,
+  s_loc: Location.location,
+};
 
 // Shows a pattern like it looks in the code, e.g. [a b & rest]
-let rec pattern_to_code =
-  fun
+let rec pattern_to_code = pattern =>
+  switch (pattern.p_kind) {
   | P_wildcard => "_"
   | P_named_value({ name }) => name
 
@@ -99,21 +110,29 @@ let rec pattern_to_code =
     string_of_bool(value)
   | P_literal({ value: { kind: Unit } }) => "nil"
 
-  | P_let_binding({ name, pattern }) =>
-    Printf.sprintf("(let %s %s)", name, pattern_to_code(pattern))
+  | P_let_binding({ name: { s_name: name, _ }, pattern: let_pattern }) =>
+    Printf.sprintf("(let %s %s)", name, pattern_to_code(let_pattern))
 
-  | P_where({ pattern, _ }) =>
-    Printf.sprintf("(where %s ...)", pattern_to_code(pattern))
+  | P_where({ pattern: where_pattern, _ }) =>
+    Printf.sprintf("(where %s ...)", pattern_to_code(where_pattern))
 
   // [] and [head & tail]
-  | (P_literal(_) | P_head_tail(_)) as list =>
-    Printf.sprintf("[%s]", String.concat(" ", list_pattern_to_code(list)))
+  | P_literal(_)
+  | P_head_tail(_) =>
+    Printf.sprintf(
+      "[%s]",
+      String.concat(" ", list_pattern_to_code(pattern)),
+    )
+  }
 
-and list_pattern_to_code =
-  fun
+and list_pattern_to_code = pattern =>
+  switch (pattern.p_kind) {
   | P_literal({ value: { kind: List_literal(_) } }) => []
+
   | P_head_tail({ head, tail }) => [
       pattern_to_code(head),
       ...list_pattern_to_code(tail),
     ]
-  | rest => ["&", pattern_to_code(rest)];
+
+  | _ => ["&", pattern_to_code(pattern)]
+  };

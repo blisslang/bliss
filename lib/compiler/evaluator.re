@@ -37,11 +37,13 @@ and define_module = (env, name, scope) =>
     Value.(scope.vars),
   )
 
-and lookup = (env, name) =>
+and lookup = (usage_loc, env, name) =>
   switch (Value.(Hashtbl.find_opt(env.vars, name), env.parent)) {
   | (Some(value), _) => value
-  | (None, Some(parent)) => lookup(parent, name)
-  | _ => failwith(Printf.sprintf("Unbound variable `%s`", name))
+
+  | (None, Some(parent)) => lookup(usage_loc, parent, name)
+
+  | _ => Error.fail(usage_loc, Printf.sprintf("Unbound variable `%s`", name))
   }
 
 // The scope of the file the code is in, which is always the one right below the prelude
@@ -51,7 +53,7 @@ and file_scope = env =>
   | _ => env
   }
 
-and import_module = (env, path) => {
+and import_module = (path_loc, env, path) => {
   let importer = file_scope(env);
 
   // The path starts from the folder of the file with the import
@@ -66,8 +68,9 @@ and import_module = (env, path) => {
   let file =
     switch (Unix.realpath(full_path)) {
     | file => file
+
     | exception (Unix.Unix_error(Unix.ENOENT, _, _)) =>
-      failwith(Printf.sprintf("Module not found `%s`", path))
+      Error.fail(path_loc, Printf.sprintf("Module not found `%s`", path))
     };
 
   switch (Hashtbl.find_opt(imported_modules, file)) {
@@ -75,7 +78,8 @@ and import_module = (env, path) => {
   | Some(Some(scope)) => scope
 
   // Started but not finished -> its importing itself
-  | Some(None) => failwith(Printf.sprintf("Circular import of `%s`", path))
+  | Some(None) =>
+    Error.fail(path_loc, Printf.sprintf("Circular import of `%s`", path))
 
   // First time -> do the whole import ordeal
   | None =>
@@ -97,8 +101,9 @@ and import_module = (env, path) => {
 
 // Like a match with only one branch, so the value has to fit the pattern
 and destructure_value = (env, pattern, value) =>
-  if (!check_pattern_and_define(env, (pattern, value))) {
-    failwith(
+  if (!check_pattern_and_define(env, pattern, value)) {
+    Error.fail(
+      Ast.(pattern.p_loc),
       Printf.sprintf(
         "No match for pattern `%s` with value `%s`",
         Ast.pattern_to_code(pattern),
@@ -107,39 +112,61 @@ and destructure_value = (env, pattern, value) =>
     );
   }
 
-and apply = arg =>
+// From the first arg to the last one
+and args_loc = args => Location.span(List.map(snd, args))
+
+// Applies one arg at a time like an arrow, e.g. int -> int -> bool
+// Every arg comes with the place it has in the code, so errors can point at the arg that is wrong
+and apply_args =
   fun
-  | Value.Lambda({ params: [param, ...rest], body: body_nodes, env }) => {
+  // No more args -> done
+  | (callee, []) => callee
+
+  | (
+      Value.Lambda({
+        params: [param, ...rest_params],
+        body: body_nodes,
+        env,
+      }),
+      [(arg, arg_loc), ...rest_args],
+    ) => {
       let scope = new_scope("fn", Some(env));
 
       destructure_value(scope, param, arg);
 
-      switch (rest) {
-      // No more args -> evaluate the function body
-      | [] => eval_body(scope, body_nodes)
+      switch (rest_params, rest_args) {
+      // Nothing is left to do after the last arg
+      // So a function can end with calling itself without growing the stack, tail-call optimized
+      | ([], []) => eval_body(scope, body_nodes)
+      | ([], _) => apply_args((eval_body(scope, body_nodes), rest_args))
 
-      // One or more args left -> apply arg and return the rest of the function
-      | rest_params =>
-        Value.Lambda({
-          params: rest_params,
-          body: body_nodes,
-          env: scope,
-        })
+      // More params left -> continue with the rest of the function
+      | _ =>
+        let rest_func =
+          Value.Lambda({
+            params: rest_params,
+            body: body_nodes,
+            env: scope,
+          });
+
+        apply_args((rest_func, rest_args));
       };
     }
 
-  | Value.Lambda(_) => failwith("Function takes no arguments")
+  | (Value.Lambda(_), args) =>
+    Error.fail(args_loc(args), "Function takes no arguments")
 
-  | _ => failwith("Too many arguments passed to function")
+  | (_, args) =>
+    Error.fail(args_loc(args), "Too many arguments passed to function")
 
-// Nothing is left to do after the last arg, so a function can end with calling itself without growing the stack
-and apply_args = callee =>
-  fun
-  | [] => callee
-  | [arg] => apply(arg, callee)
-  | [arg, ...rest] => apply_args(apply(arg, callee), rest)
+and call_prelude = (loc, args, callee) =>
+  switch (call(loc, args, callee)) {
+  | value => value
+  | exception (Error.Bliss_error({ file: "", _ }, message)) =>
+    Error.fail(loc, message)
+  }
 
-and call = args =>
+and call = (loc, args) =>
   fun
   // Functions with no params, e.g. main -> executes directly
   | Value.Lambda({ params: [], body: body_nodes, env })
@@ -150,50 +177,49 @@ and call = args =>
     }
 
   // Functions with params -> applies each arg to the function like an arrow, e.g. int -> int -> bool
-  | Value.Lambda(_) as callee => apply_args(callee, args)
+  | Value.Lambda(_) as callee => apply_args((callee, args))
 
-  | _ => failwith("Only functions can be called")
+  | _ => Error.fail(loc, "Only functions can be called")
 
 // Checks if a value fits a pattern and defines the names in it along the way
-and check_pattern_and_define = env =>
-  fun
+and check_pattern_and_define = (env, pattern, value) =>
+  switch (pattern.p_kind, value) {
   | (Ast.P_wildcard, _) => true
 
-  | (Ast.P_named_value({ name }), value) => {
-      define(env, name, value);
+  | (Ast.P_named_value({ name }), value) =>
+    define(env, name, value);
 
-      true;
-    }
+    true;
 
-  | (Ast.P_literal({ value: literal_node }), value) => {
-      let literal = eval(env, literal_node);
+  | (Ast.P_literal({ value: literal_node }), value) =>
+    let literal = eval(env, literal_node);
 
-      Value.equal_value(literal, value);
-    }
+    Value.equal_value(literal, value);
 
   | (Ast.P_head_tail({ head, tail }), Value.List([item, ...items])) =>
-    check_pattern_and_define(env, (head, item))
-    && check_pattern_and_define(env, (tail, Value.List(items)))
+    check_pattern_and_define(env, head, item)
+    && check_pattern_and_define(env, tail, Value.List(items))
 
   | (Ast.P_head_tail(_), _) => false
 
-  | (Ast.P_let_binding({ name, pattern }), value) => {
-      define(env, name, value);
+  | (Ast.P_let_binding({ name: { s_name: name, _ }, pattern }), value) =>
+    define(env, name, value);
 
-      check_pattern_and_define(env, (pattern, value));
-    }
+    check_pattern_and_define(env, pattern, value);
 
   | (Ast.P_where({ pattern, pred: pred_node }), value) =>
-    if (check_pattern_and_define(env, (pattern, value))) {
+    if (check_pattern_and_define(env, pattern, value)) {
       let pred = eval(env, pred_node);
 
       switch (pred) {
       | Value.Boolean(bool) => bool
-      | _ => failwith("Condition in `where` must be a boolean")
+      | _ =>
+        Error.fail(pred_node.loc, "Predicate in `where` must be a boolean")
       };
     } else {
       false;
     }
+  }
 
 and eval_match = (env, value) =>
   fun
@@ -202,7 +228,7 @@ and eval_match = (env, value) =>
   | [(pattern, body_node), ...rest] => {
       let scope = new_scope("match", Some(env));
 
-      if (check_pattern_and_define(scope, (pattern, value))) {
+      if (check_pattern_and_define(scope, pattern, value)) {
         eval(scope, body_node);
       } else {
         eval_match(env, value, rest);
@@ -227,20 +253,29 @@ and eval = (env, { kind, loc }) => {
   // Program structure
   | Ast.Program({ body: body_nodes }) => eval_body(env, body_nodes)
 
-  | Ast.Import({ path, members }) =>
-    let scope = import_module(env, path);
+  | Ast.Import({ path: { s_name: path, s_loc: path_loc }, members }) =>
+    let scope = import_module(path_loc, env, path);
 
     switch (members) {
-    | Ast.I_module({ name }) => define_module(env, name, scope)
+    | Ast.I_module({ name: { s_name: name, _ } }) =>
+      define_module(env, name, scope)
 
     | Ast.I_selected({ members }) =>
       List.iter(
-        ((member, name)) =>
+        (
+          (
+            Ast.{ s_name: member, s_loc: member_loc },
+            Ast.{ s_name: name, _ },
+          ),
+        ) =>
           switch (Hashtbl.find_opt(Value.(scope.vars), member)) {
           | Some(value) => define(env, name, value)
 
           | None =>
-            failwith(Printf.sprintf("`%s` has no member `%s`", path, member))
+            Error.fail(
+              member_loc,
+              Printf.sprintf("`%s` has no member `%s`", path, member),
+            )
           },
         members,
       )
@@ -258,7 +293,7 @@ and eval = (env, { kind, loc }) => {
 
     Value.Unit;
 
-  | Ast.Module_def({ name, body: body_nodes }) =>
+  | Ast.Module_def({ name: { s_name: name, _ }, body: body_nodes }) =>
     let scope = new_scope(Printf.sprintf("mod %s", name), Some(env));
 
     eval_body(scope, body_nodes) |> ignore;
@@ -282,15 +317,29 @@ and eval = (env, { kind, loc }) => {
 
   | Ast.Func_call({ callee: callee_node, args: arg_nodes }) =>
     let callee = eval(env, callee_node);
-    let args = List.map(eval(env), arg_nodes);
+    let args =
+      List.map(
+        arg_node => (eval(env, arg_node), Ast.(arg_node.loc)),
+        arg_nodes,
+      );
 
-    call(args, callee);
+    switch (callee) {
+    // An empty file is how we handle the prelude
+    | Value.Lambda({ body: [{ loc: { file: "", _ }, _ }, ..._], _ }) =>
+      call_prelude(loc, args, callee)
 
-  | Ast.Intrinsic_func({ name, args: arg_nodes }) =>
+    // Otherwise its just a regular user-defined function
+    | _ => call(callee_node.loc, args, callee)
+    };
+
+  | Ast.Intrinsic_func({ name: { s_name: name, _ }, args: arg_nodes }) =>
+    let apply = (args, func) =>
+      call(loc, List.map(arg => (arg, loc), args), func);
+
     let args = List.map(eval(env), arg_nodes);
 
     // Skips all bliss calling logic (currying, etc.) by calling directly into the Reason functions
-    Intrinsics.call(~apply=call, name, args);
+    Intrinsics.call(~apply, loc, name, args);
 
   // Bindings
   | Ast.Let_binding({ pattern, value: value_node }) =>
@@ -305,11 +354,16 @@ and eval = (env, { kind, loc }) => {
     let pred = eval(env, pred_node);
 
     switch (pred, else_node) {
-    | (Value.Boolean(true), _) => eval(env, then_node)
-    | (Value.Boolean(false), Some(else_node)) => eval(env, else_node)
-    | (Value.Boolean(false), None) => Value.Unit
+    | (Value.Boolean(true), _) => eval(env, then_node) // true -> then
+    | (Value.Boolean(false), Some(else_node)) => eval(env, else_node) // false with else -> else
 
-    | _ => failwith("Predicate in if conditional must be a boolean")
+    | (Value.Boolean(false), None) => Value.Unit // false without else -> noop
+
+    | _ =>
+      Error.fail(
+        pred_node.loc,
+        "Predicate in if conditional must be a boolean",
+      )
     };
 
   | Ast.Match_cond({ value: value_node, branches }) =>
@@ -318,7 +372,7 @@ and eval = (env, { kind, loc }) => {
     eval_match(env, value, branches);
 
   // Variables
-  | Ast.Variable({ name }) => lookup(env, name)
+  | Ast.Variable({ name }) => lookup(loc, env, name)
 
   // Values
   | Ast.List_literal({ value: item_nodes }) =>
@@ -356,7 +410,7 @@ let run_program = (file, program, prelude_scope) => {
 
   // Run (def main) entrypoint if its defined
   switch (Hashtbl.find_opt(Value.(global_scope.vars), Constants.entrypoint)) {
-  | Some(entrypoint) => call([], entrypoint) |> ignore
+  | Some(entrypoint) => call(program.loc, [], entrypoint) |> ignore
   | None => ()
   };
 };
