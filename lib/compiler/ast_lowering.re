@@ -554,43 +554,44 @@ and lower_intrinsic = (loc, name, arg_items) => {
   };
 }
 
+// All special forms and what lowers them, everything else is a function call
+and special_forms = [
+  // Program structure
+  ("import", lower_import),
+  ("mod", lower_module_def),
+  ("do", lower_do_block),
+  // Functions
+  ("fn", lower_lambda),
+  ("def", lower_def),
+  ("|>", lower_pipe),
+  // Variables
+  ("let", lower_let_binding),
+  // Control flow
+  ("if", lower_if_cond),
+  ("cond", lower_cond),
+  ("match", lower_match_cond),
+  ("and", lower_and),
+  ("or", lower_or),
+]
+
 // List expr
 and lower_list = loc =>
   fun
   | [] => Error.fail(loc, Error.Empty_function_call)
 
-  | [head, ...args] =>
-    switch (head) {
-    // Program structure
-    | Expr.Symbol("import", _) => lower_import(loc, args)
-    | Expr.Symbol("mod", _) => lower_module_def(loc, args)
-    | Expr.Symbol("do", _) => lower_do_block(loc, args)
+  // (@name ...)
+  | [Expr.Symbol(name, name_loc), ...args]
+      when String.starts_with(~prefix=Constants.intrinsic_prefix, name) =>
+    lower_intrinsic(loc, lower_symbol(name_loc, name), args)
 
-    // Functions
-    | Expr.Symbol("fn", _) => lower_lambda(loc, args)
-    | Expr.Symbol("def", _) => lower_def(loc, args)
-    | Expr.Symbol("|>", _) => lower_pipe(loc, args)
+  | [Expr.Symbol(name, _) as head, ...args] =>
+    switch (List.assoc_opt(~eq=String.equal, name, special_forms)) {
+    | Some(lower_form) => lower_form(loc, args)
 
-    // Variables
-    | Expr.Symbol("let", _) => lower_let_binding(loc, args)
-
-    // Control flow
-    | Expr.Symbol("if", _) => lower_if_cond(loc, args)
-    | Expr.Symbol("cond", _) => lower_cond(loc, args)
-    | Expr.Symbol("match", _) => lower_match_cond(loc, args)
-    | Expr.Symbol("and", _) => lower_and(loc, args)
-    | Expr.Symbol("or", _) => lower_or(loc, args)
-
-    // Intrinsics
-    | Expr.Symbol(name_string, _)
-        when
-          String.starts_with(~prefix=Constants.intrinsic_prefix, name_string) =>
-      let name = lower_symbol(loc, name_string);
-
-      lower_intrinsic(loc, name, args);
-
-    | _ => lower_func_call(loc, head, args)
+    | None => lower_func_call(loc, head, args)
     }
+
+  | [head, ...args] => lower_func_call(loc, head, args)
 
 // Primitive expr
 and lower_expr =

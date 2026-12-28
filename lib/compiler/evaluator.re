@@ -38,19 +38,58 @@ and define_module = (env, name, scope) =>
   )
 
 and lookup = (usage_loc, env, name) =>
-  switch (Value.(Hashtbl.find_opt(env.vars, name), env.parent)) {
-  | (Some(value), _) => value
+  switch (find_value(env, name)) {
+  | Some(value) => value
 
-  | (None, Some(parent)) => lookup(usage_loc, parent, name)
+  | None =>
+    let names =
+      List.map(fst, Ast_lowering.special_forms) @ names_in_scope(env);
 
-  | _ => Error.fail(usage_loc, Error.Variable_not_defined(name))
+    Error.fail(
+      usage_loc,
+      Error.Variable_not_defined(
+        name,
+        Suggestions.find_similar(name, names),
+      ),
+    );
   }
+
+and find_value = (env, name) =>
+  switch (Value.(Hashtbl.find_opt(env.vars, name), env.parent)) {
+  | (None, Some(parent)) => find_value(parent, name)
+  | (value, _) => value
+  }
+
+// All names that can be used from a scope, including the ones in its parents
+and names_in_scope = env => {
+  let names = Hashtbl.keys_list(Value.(env.vars));
+
+  switch (Value.(env.parent)) {
+  | Some(parent) => names @ names_in_scope(parent)
+  | None => names
+  };
+}
 
 // The scope of the file the code is in, which is always the one right below the prelude
 and file_scope = env =>
   switch (Value.(env.parent)) {
   | Some({ parent: Some(_), _ } as parent) => file_scope(parent)
   | _ => env
+  }
+
+// The files next to the one that wasn't found, written like in an import, e.g. lib/string-utils
+and similar_modules = (path, file) =>
+  switch (Sys.readdir(Filename.dirname(file))) {
+  | exception (Sys_error(_)) => []
+
+  | files =>
+    let name_length = String.length(Filename.basename(path));
+    let folder = String.take(String.length(path) - name_length, path);
+
+    Array.to_list(files)
+    |> List.filter_map(String.chop_suffix(~suf=Constants.source_file_ext))
+    |> List.map(name => Printf.sprintf("%s%s", folder, name))
+    |> Suggestions.find_similar(path);
   }
 
 and import_module = (path_loc, env, path) => {
@@ -71,7 +110,10 @@ and import_module = (path_loc, env, path) => {
     | real_path => real_path
 
     | exception (Unix.Unix_error(Unix.ENOENT, _, _)) =>
-      Error.fail(path_loc, Error.Module_not_found(path, file))
+      Error.fail(
+        path_loc,
+        Error.Module_not_found(path, file, similar_modules(path, file)),
+      )
     };
 
   switch (Hashtbl.find_opt(imported_modules, real_path)) {
@@ -274,7 +316,17 @@ and eval = (env, { kind, loc }) => {
           switch (Hashtbl.find_opt(Value.(scope.vars), member)) {
           | Some(value) => define(env, name, value)
 
-          | None => Error.fail(member_loc, Error.No_member(path, member))
+          | None =>
+            let names = Hashtbl.keys_list(Value.(scope.vars));
+
+            Error.fail(
+              member_loc,
+              Error.No_member(
+                path,
+                member,
+                Suggestions.find_similar(member, names),
+              ),
+            );
           },
         members,
       )

@@ -23,15 +23,15 @@ type error =
   | Empty_function_call
   | Code_outside_main
   // Evaluator
-  | Variable_not_defined(string)
-  | Module_not_found(string, string)
+  | Variable_not_defined(string, list(string))
+  | Module_not_found(string, string, list(string))
   | Circular_import(string)
   | Pattern_no_match(string, string)
   | Function_takes_no_args
   | Function_too_many_args
   | Not_callable(string)
   | Invalid_condition(string)
-  | No_member(string, string)
+  | No_member(string, string, list(string))
   // Value
   | Not_comparable(string, string)
   // Intrinsics
@@ -42,6 +42,12 @@ type error =
   | Panic(string);
 
 let plural = (count, word) => sprintf("%s%s", word, count == 1 ? "" : "s");
+
+// e.g. `a` or one of (`a`, `b`, `c`)
+let show_options =
+  fun
+  | [option] => sprintf("`%s`", option)
+  | options => sprintf("one of (`%s`)", String.concat("`, `", options));
 
 let get_error_message =
   fun
@@ -91,10 +97,11 @@ let get_error_message =
 
   // Evaluator
 
-  | Variable_not_defined(name) =>
+  | Variable_not_defined(name, _) =>
     sprintf("Variable `%s` is not defined", name)
 
-  | Module_not_found(name, _) => sprintf("Could not find module `%s`", name)
+  | Module_not_found(name, _, _) =>
+    sprintf("Could not find module `%s`", name)
 
   | Circular_import(name) => sprintf("Circular import of module `%s`", name)
 
@@ -111,7 +118,7 @@ let get_error_message =
   | Invalid_condition(value) =>
     sprintf("Condition must be `boolean`, not `%s`", value)
 
-  | No_member(module_name, member) =>
+  | No_member(module_name, member, _) =>
     sprintf("Module `%s` has no member `%s`", module_name, member)
 
   // Value
@@ -142,7 +149,9 @@ let get_error_message =
 let get_help_text =
   fun
   | Unknown_escape_sequence(_) =>
-    Some("Use `\\n`, `\\t`, `\\r`, `\\\"` or `\\\\`")
+    Some(
+      sprintf("Use %s", show_options(["\\n", "\\t", "\\r", "\\\"", "\\\\"])),
+    )
 
   | Too_few_args("import")
   | Too_many_args("import") =>
@@ -222,8 +231,13 @@ let get_help_text =
   | Invalid_condition(_) =>
     Some("Compare it with something, like `(> count 0)`")
 
-  | Module_not_found(_, path) =>
+  | Module_not_found(_, path, []) =>
     Some(sprintf("Looked for it at `%s`", path))
+
+  | Variable_not_defined(_, [_, ..._] as names)
+  | Module_not_found(_, _, names)
+  | No_member(_, _, [_, ..._] as names) =>
+    Some(sprintf("Did you mean %s?", show_options(names)))
 
   | Circular_import(_) =>
     Some(
