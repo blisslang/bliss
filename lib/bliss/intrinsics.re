@@ -11,6 +11,21 @@ let char_to_string = char => Utf8_string.(of_list([char]) |> to_string);
 
 let idx_value = idx => Value.Number(Float.of_int(idx));
 
+// Splits a format at every %, e.g. "Hi %!" -> ["Hi ", "!"], but %% becomes a normal %
+// Goes through it backwards, so %%% is a value and then a normal %, e.g. 50%
+let split_format = format => {
+  let rec aux = (part, parts) =>
+    fun
+    | [] => [String.of_list(part), ...parts]
+
+    | ['%', '%', ...rest] => aux(['%', ...part], parts, rest)
+    | ['%', ...rest] => aux([], [String.of_list(part), ...parts], rest)
+
+    | [c, ...rest] => aux([c, ...part], parts, rest);
+
+  aux([], [], String.to_list(format) |> List.rev);
+};
+
 // Puts a value between every part, e.g. ["Hi ", "!"] and ["Ada"] -> "Hi Ada!"
 let rec fill_format = (parts, values) =>
   switch (parts, values) {
@@ -182,16 +197,18 @@ let call = (~apply, loc, name, args) => {
     | ("@fmt/print", [String(text)]) =>
       print_string(text);
       Unit;
-    | ("@fmt/sprintf", [String(text), List(values)]) =>
-      let parts = String.split(~by="{}", text);
+    | ("@fmt/sprintf", [String(format), List(values)]) =>
+      let parts = split_format(format);
 
-      let expected_count = List.length(parts) - 1;
-      let got_count = List.length(values);
+      let expected = List.length(parts) - 1;
+      let got = List.length(values);
 
-      if (expected_count != got_count) {
+      if (got != expected) {
         Error.fail(
           loc,
-          Error.Mismatched_format_count(expected_count, got_count),
+          got < expected
+            ? Error.Too_few_format_values(expected, got)
+            : Error.Too_many_format_values(expected, got),
         );
       };
 

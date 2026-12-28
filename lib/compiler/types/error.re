@@ -37,8 +37,11 @@ type error =
   // Intrinsics
   | Invalid_intrinsic_result(string, string)
   | Invalid_intrinsic_args(string, list(string))
-  | Mismatched_format_count(int, int)
+  | Too_few_format_values(int, int)
+  | Too_many_format_values(int, int)
   | Panic(string);
+
+let plural = (count, word) => sprintf("%s%s", word, count == 1 ? "" : "s");
 
 let get_error_message =
   fun
@@ -130,12 +133,9 @@ let get_error_message =
       String.concat("` and `", args),
     )
 
-  | Mismatched_format_count(expected_count, got_count) =>
-    sprintf(
-      "Format string has %d placeholders `{}`, but was passed %d values",
-      expected_count,
-      got_count,
-    )
+  | Too_few_format_values(_, _) => "Too few values passed to format string"
+
+  | Too_many_format_values(_, _) => "Too many values passed to format string"
 
   | Panic(message) => sprintf("Panic: %s", message);
 
@@ -228,6 +228,18 @@ let get_help_text =
   | Circular_import(_) =>
     Some(
       "Files cannot import each other, move shared logic into its own module",
+    )
+
+  | Too_few_format_values(expected, got)
+  | Too_many_format_values(expected, got) =>
+    Some(
+      sprintf(
+        "It contains %d %s `%%`, but was passed %d %s (use `%%%%` for a literal `%%`)",
+        expected,
+        plural(expected, "placeholder"),
+        got,
+        plural(got, "value"),
+      ),
     )
 
   | _ => None;
