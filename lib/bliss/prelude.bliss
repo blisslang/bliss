@@ -137,6 +137,7 @@
 
 ; Printing
 (let println fmt/println)
+(let printlnf fmt/printlnf)
 
 ; Control flow
 (def panic [message] (@panic message))
