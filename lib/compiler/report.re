@@ -1,5 +1,6 @@
 open Grace;
-open Types;
+open Compiler_types;
+open Error;
 
 // Shows the error at the place in the code where it happened, if we know where that is
 let show_error = (Location.{ file, start, stop }, error) => {
@@ -21,7 +22,7 @@ let show_error = (Location.{ file, start, stop }, error) => {
     );
 
   let notes =
-    Error.get_help_text(error)
+    get_help_text(error)
     |> Option.to_list
     |> List.map(Diagnostic.Message.createf("help: %s"));
 
@@ -30,7 +31,7 @@ let show_error = (Location.{ file, start, stop }, error) => {
     ~labels=[Diagnostic.Label.primaryf(~range, "")],
     Error,
     "%s",
-    Error.get_error_message(error),
+    get_error_message(error),
   )
   |> Grace_ansi_renderer.epr_diagnostic;
 

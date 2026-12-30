@@ -1,5 +1,5 @@
 open Containers;
-open Types;
+open Compiler_types;
 
 let log = (debug, title, text) =>
   if (debug) {

@@ -1,5 +1,5 @@
 open Containers;
-open Types;
+open Compiler_types;
 
 Stdlib.Random.self_init();
 
@@ -47,7 +47,7 @@ let call = (~apply, loc, name, args) => {
     | value =>
       Error.fail(
         loc,
-        Error.Invalid_intrinsic_result(
+        Error.Non_boolean_predicate(
           public_name,
           Value.describe_value(value),
         ),
@@ -204,12 +204,7 @@ let call = (~apply, loc, name, args) => {
       let got = List.length(values);
 
       if (got != expected) {
-        Error.fail(
-          loc,
-          got < expected
-            ? Error.Too_few_format_values(expected, got)
-            : Error.Too_many_format_values(expected, got),
-        );
+        Error.fail(loc, Error.Format_value_count_mismatch(expected, got));
       };
 
       String(fill_format(parts, values));
@@ -236,7 +231,7 @@ let call = (~apply, loc, name, args) => {
     | _ =>
       Error.fail(
         loc,
-        Error.Invalid_intrinsic_args(
+        Error.Arg_type_mismatch(
           public_name,
           List.map(Value.describe_value, args),
         ),

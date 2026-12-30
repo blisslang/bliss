@@ -1,5 +1,5 @@
 open Compiler;
-open Types;
+open Compiler_types;
 
 let () = {
   let file =

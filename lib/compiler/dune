@@ -5,5 +5,5 @@
    unix
    grace
    grace.ansi_renderer
-   types
+   compiler_types
    bliss_lib))

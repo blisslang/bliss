@@ -2,7 +2,7 @@
  (name bliss_lib)
  (libraries
    containers
-   types))
+   compiler_types))
 
 (rule
  (with-stdout-to

@@ -1,15 +1,15 @@
 open Containers;
-open Types;
+open Compiler_types;
 
 // Points at the args that are too many, or at everything if there are too few
 let fail_args = (loc, name, max, items) =>
   switch (List.drop(max, items)) {
-  | [] => Error.fail(loc, Error.Too_few_args(name))
+  | [] => Error.fail(loc, Error.Arg_count_mismatch(name))
 
   | extra_args =>
     Error.fail(
       Location.span(List.map(Expr.get_loc, extra_args)),
-      Error.Too_many_args(name),
+      Error.Arg_count_mismatch(name),
     )
   };
 
@@ -106,13 +106,13 @@ and lower_import = loc =>
 
   // Right number of args but of the wrong kind
   | [_]
-  | [_, _] => Error.fail(loc, Error.Invalid_import)
+  | [_, _] => Error.fail(loc, Error.Malformed_import)
 
   | items => fail_args(loc, "import", 2, items)
 
 and lower_module_def = loc =>
   fun
-  | [] => Error.fail(loc, Error.Too_few_args("mod"))
+  | [] => Error.fail(loc, Error.Arg_count_mismatch("mod"))
 
   // (mod name ...)
   | [Expr.Symbol(name_string, name_loc), ...body_items] => {
@@ -144,7 +144,7 @@ and lower_do_block = (loc, body_items) => {
 
 and lower_lambda = loc =>
   fun
-  | [] => Error.fail(loc, Error.Too_few_args("fn"))
+  | [] => Error.fail(loc, Error.Arg_count_mismatch("fn"))
 
   // (fn [...] (...))
   | [Expr.Value_list(param_items, _), ...body_items] => {
@@ -167,7 +167,7 @@ and lower_lambda = loc =>
 and lower_def = loc =>
   fun
   | []
-  | [Expr.Symbol(_, _)] => Error.fail(loc, Error.Too_few_args("def"))
+  | [Expr.Symbol(_, _)] => Error.fail(loc, Error.Arg_count_mismatch("def"))
 
   // (def name [...] (...))
   | [
@@ -216,7 +216,7 @@ and lower_def = loc =>
 
 and lower_pipe = loc =>
   fun
-  | [] => Error.fail(loc, Error.Too_few_args("|>"))
+  | [] => Error.fail(loc, Error.Arg_count_mismatch("|>"))
 
   // (|> value f g)
   | [value_item, ...func_items] => {
@@ -298,7 +298,7 @@ and lower_if_cond = loc =>
 
 and lower_cond = loc =>
   fun
-  | [] => Error.fail(loc, Error.Too_few_args("cond"))
+  | [] => Error.fail(loc, Error.Arg_count_mismatch("cond"))
 
   // [else ...]
   | [Expr.Value_list([Expr.Symbol("else", _), ...body_items], branch_loc)]
@@ -327,7 +327,7 @@ and lower_cond = loc =>
     }
 
   | [branch_item, ..._] =>
-    Error.fail(Expr.get_loc(branch_item), Error.Invalid_cond_branch)
+    Error.fail(Expr.get_loc(branch_item), Error.Malformed_cond_branch)
 
 and lower_list_pattern = loc =>
   fun
@@ -449,11 +449,11 @@ and lower_match_cond_branch =
     }
 
   | branch_item =>
-    Error.fail(Expr.get_loc(branch_item), Error.Invalid_match_branch)
+    Error.fail(Expr.get_loc(branch_item), Error.Malformed_match_branch)
 
 and lower_match_cond = loc =>
   fun
-  | [] => Error.fail(loc, Error.Too_few_args("match"))
+  | [] => Error.fail(loc, Error.Arg_count_mismatch("match"))
 
   // (match value [pattern ...] ...)
   | [value_item, ...branch_items] => {
@@ -472,7 +472,7 @@ and lower_match_cond = loc =>
 
 and lower_and = loc =>
   fun
-  | [] => Error.fail(loc, Error.Too_few_args("and"))
+  | [] => Error.fail(loc, Error.Arg_count_mismatch("and"))
 
   | [item] => lower_expr(item)
 
@@ -501,7 +501,7 @@ and lower_and = loc =>
 
 and lower_or = loc =>
   fun
-  | [] => Error.fail(loc, Error.Too_few_args("or"))
+  | [] => Error.fail(loc, Error.Arg_count_mismatch("or"))
 
   | [item] => lower_expr(item)
 

@@ -1,5 +1,5 @@
 open Containers;
-open Types;
+open Compiler_types;
 open Bliss_lib;
 
 let debug = ref(false);
@@ -47,10 +47,7 @@ and lookup = (usage_loc, env, name) =>
 
     Error.fail(
       usage_loc,
-      Error.Variable_not_defined(
-        name,
-        Suggestions.find_similar(name, names),
-      ),
+      Error.Undefined_variable(name, Suggestions.find_similar(name, names)),
     );
   }
 
@@ -146,7 +143,7 @@ and destructure_value = (env, pattern, value) =>
   if (!check_pattern_and_define(env, pattern, value)) {
     Error.fail(
       Ast.(pattern.p_loc),
-      Error.Pattern_no_match(
+      Error.Pattern_mismatch(
         Ast.pattern_to_code(pattern),
         Value.show_value(value),
       ),
@@ -194,10 +191,7 @@ and apply_args =
       };
     }
 
-  | (Value.Lambda(_), args) =>
-    Error.fail(args_loc(args), Error.Function_takes_no_args)
-
-  | (_, args) => Error.fail(args_loc(args), Error.Function_too_many_args)
+  | (_, args) => Error.fail(args_loc(args), Error.Excess_args)
 
 and call_prelude = (loc, args, callee) =>
   switch (call(loc, args, callee)) {
@@ -258,7 +252,7 @@ and check_pattern_and_define = (env, pattern, value) =>
       | value =>
         Error.fail(
           pred_node.loc,
-          Error.Invalid_condition(Value.describe_value(value)),
+          Error.Non_boolean_condition(Value.describe_value(value)),
         )
       };
     } else {
@@ -321,7 +315,7 @@ and eval = (env, { kind, loc }) => {
 
             Error.fail(
               member_loc,
-              Error.No_member(
+              Error.Unknown_member(
                 path,
                 member,
                 Suggestions.find_similar(member, names),
@@ -413,7 +407,7 @@ and eval = (env, { kind, loc }) => {
     | (value, _) =>
       Error.fail(
         pred_node.loc,
-        Error.Invalid_condition(Value.describe_value(value)),
+        Error.Non_boolean_condition(Value.describe_value(value)),
       )
     };
 

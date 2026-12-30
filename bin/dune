@@ -1,6 +1,0 @@
-(executable
- (public_name bliss-lang)
- (name main)
- (libraries
-   compiler
-   types))

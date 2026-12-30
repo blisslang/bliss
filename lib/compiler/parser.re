@@ -1,5 +1,5 @@
 open Containers;
-open Types;
+open Compiler_types;
 
 let rec parse_until = (opening_loc, closer, items) =>
   fun
@@ -19,7 +19,7 @@ let rec parse_until = (opening_loc, closer, items) =>
   | [((Token.R_paren | Token.R_bracket) as token, loc), ..._] =>
     Error.fail(
       loc,
-      Error.Wrong_closing(
+      Error.Mismatched_closing(
         Token.token_to_code(closer),
         Token.token_to_code(token),
       ),
