@@ -1,0 +1,4 @@
+(executable
+ (public_name bliss-vm)
+ (name main)
+ (libraries vm))
