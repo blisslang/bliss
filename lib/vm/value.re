@@ -5,3 +5,11 @@ type value =
   | String(string)
   | Boolean(bool)
   | Unit;
+
+let to_string =
+  fun
+  | Number(number) => Printf.sprintf("%.15g", number +. 0.)
+  | String(text) => text
+  | Boolean(true) => "true"
+  | Boolean(false) => "false"
+  | Unit => "nil";
