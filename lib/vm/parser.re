@@ -54,6 +54,7 @@ let parse_value =
 let parse_line = line =>
   switch (String.split(~by=" ", line)) {
   | ["push", ...value_strings] =>
+    // A string can have spaces in it, so everything after push is put together again
     let value = parse_value(String.concat(" ", value_strings));
 
     Op.Push({ value: value });
