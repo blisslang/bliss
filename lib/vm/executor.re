@@ -38,7 +38,7 @@ let execute = ops => {
       failwith(
         Printf.sprintf(
           "TODO: Operation not implemented yet: %s",
-          Op.show_op(op),
+          Op.show_op_kind(op),
         ),
       )
     };
